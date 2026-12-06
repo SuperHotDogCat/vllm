@@ -3,7 +3,12 @@
 ## Arguments
 - target: `vllm` → cloned https://github.com/vllm-project/vllm (shallow) into
   `/home/c64088/moeoffloadexperimenttest/vllm2/vllm`
-- commit: `b338d2085f78c39e0085b80daf79ba70f7021fc0` (2026-12-06); branch `moe-offload-gh200` (no commits yet)
+- base commit: `b338d2085f78c39e0085b80daf79ba70f7021fc0` (2026-12-06)
+- branch: `moe-offload-gh200-uva`, pushed to `git@github.com:SuperHotDogCat/vllm.git` (remote `fork`) on 2026-12-07.
+  Renamed from `moe-offload-gh200` because the fork already had an unrelated implementation on that name
+  (6 commits, `MoEOffloadConfig` design, tip `78e3bc6`); left untouched.
+- commits: `19b727b` placement core + tests, `c69a606` numa_memory, `b76a4ef` UVA count mode + config/CLI,
+  `0a23ac3` replace_parameter hook, `216e965` plan/scripts/results. Author `SuperHotDogCat`, DCO signed-off.
 - `--interactive`: yes — user runs all GH200 steps and pastes results
 - user question: can MoE offload be built by reusing `UVAOffloader`'s processing?
 
