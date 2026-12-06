@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 """Configuration for model weight offloading."""
 
+import os
 import warnings
 from typing import Literal
 
@@ -77,6 +78,75 @@ class PrefetchOffloadConfig:
 
 
 @config
+class MoEOffloadConfig:
+    """Configuration for count-based MoE expert offloading on coherent CPU+GPU
+    systems (e.g. GH200). The hottest experts stay in GPU memory; the rest are
+    read by the GPU kernels in place from CPU memory, without copies.
+    """
+
+    moe_offload_counts: str | None = None
+    """Path to routing statistics JSON `{layer_id: {expert_id: count}}`. Its
+    presence enables MoE expert offloading. `layer_id` is the absolute decoder
+    block index (N in `model.layers.N`), `expert_id` the global expert id of
+    the checkpoint, as reported by `--enable-return-routed-experts`. Experts
+    missing from a layer count 0; every MoE layer must be present."""
+
+    moe_offload_gpu_experts: int | None = Field(default=None, ge=0)
+    """Number of (layer, expert) pairs kept in GPU memory, per GPU."""
+
+    moe_offload_gpu_experts_per_layer: int | None = Field(default=None, ge=0)
+    """Number of experts kept in GPU memory in every MoE layer, per GPU.
+    Implies `moe_offload_policy=per-layer`."""
+
+    moe_offload_gpu_budget_gib: float | None = Field(default=None, ge=0)
+    """GPU memory budget for expert weights in GiB, per GPU, converted to a
+    number of experts with the real per-expert size."""
+
+    moe_offload_policy: Literal["global", "per-layer"] = "global"
+    """`global`: the hottest (layer, expert) pairs over all layers.
+    `per-layer`: the same number of hottest experts in every layer."""
+
+    moe_offload_memory: Literal["auto", "numa", "egm"] = "auto"
+    """How mixed GPU/CPU expert tensors are built. `numa`: mmap + mbind to the
+    GPU and CPU NUMA nodes (page granularity; needs the driver's NUMA mode and
+    ATS). `egm`: CUDA VMM with host-NUMA allocations (2 MiB granularity).
+    `auto`: `numa` when available, else `egm`."""
+
+    moe_offload_numa_rounding: Literal["gpu-up", "gpu-down"] = "gpu-up"
+    """Which side gets a memory page shared by a GPU and a CPU expert:
+    `gpu-up` the GPU (hot experts fully in HBM, may exceed the budget by one
+    page per boundary), `gpu-down` the CPU (the budget is a hard bound)."""
+
+    @model_validator(mode="after")
+    def validate_moe_offload_config(self) -> "MoEOffloadConfig":
+        budgets = [
+            self.moe_offload_gpu_experts,
+            self.moe_offload_gpu_experts_per_layer,
+            self.moe_offload_gpu_budget_gib,
+        ]
+        num_budgets = sum(b is not None for b in budgets)
+        if self.moe_offload_counts is None:
+            if num_budgets:
+                raise ValueError("MoE offload budgets need --moe-offload-counts")
+            return self
+        if num_budgets != 1:
+            raise ValueError(
+                "--moe-offload-counts needs exactly one of "
+                "--moe-offload-gpu-experts, --moe-offload-gpu-experts-per-layer "
+                "and --moe-offload-gpu-budget-gib"
+            )
+        if not os.path.isfile(self.moe_offload_counts):
+            raise ValueError(
+                f"--moe-offload-counts {self.moe_offload_counts!r} is not a file"
+            )
+        return self
+
+    @property
+    def enabled(self) -> bool:
+        return self.moe_offload_counts is not None
+
+
+@config
 class OffloadConfig:
     """Configuration for model weight offloading to reduce GPU memory usage."""
 
@@ -93,6 +163,9 @@ class OffloadConfig:
 
     prefetch: PrefetchOffloadConfig = Field(default_factory=PrefetchOffloadConfig)
     """Parameters for prefetch offloading backend."""
+
+    moe: MoEOffloadConfig = Field(default_factory=MoEOffloadConfig)
+    """Parameters for count-based MoE expert offloading."""
 
     @model_validator(mode="after")
     def validate_offload_config(self) -> "OffloadConfig":
@@ -111,6 +184,14 @@ class OffloadConfig:
                     f" must be >= 1 when prefetch offloading is enabled"
                     f" (offload_group_size > 0)"
                 )
+
+        if self.moe.enabled and (
+            self.offload_backend == "prefetch" or self.prefetch.offload_group_size > 0
+        ):
+            raise ValueError(
+                "--moe-offload-counts cannot be combined with prefetch offloading "
+                "(--offload-group-size / --offload-backend prefetch)"
+            )
 
         # Warn if both backends have non-default values
         uva_active = self.uva.cpu_offload_gb > 0
