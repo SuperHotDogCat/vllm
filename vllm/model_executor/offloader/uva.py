@@ -104,7 +104,11 @@ class UVAOffloader(BaseOffloader):
             # Skip parameters an earlier wrap_modules call already offloaded.
             # The UVA path leaves p.device as the accelerator (a view of CPU
             # memory), so the marker is the only way to recognize those.
-            if p.device.type == "cpu" or getattr(p, "_vllm_is_uva_offloaded", False):
+            if (
+                p.device.type == "cpu"
+                or getattr(p, "_vllm_is_uva_offloaded", False)
+                or getattr(p, "_vllm_expert_placed", False)
+            ):
                 continue
             if not self.targets(f"{prefix}{name}"):
                 continue

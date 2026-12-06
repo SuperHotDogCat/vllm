@@ -30,6 +30,7 @@ from vllm.model_executor.layers.quantization.base_config import (
     QuantizationConfig,
     resolve_quant_method,
 )
+from vllm.model_executor.offloader.placed_experts import place_routed_experts
 from vllm.model_executor.utils import copy_weight_, kernel_parameters
 from vllm.utils.math_utils import cdiv
 
@@ -244,6 +245,7 @@ class RoutedExperts(PluggableLayer):
             loader.create_staging(self, params_dtype, weight_loader=self.weight_loader)
 
         self._flag_padding_for_reload()
+        place_routed_experts(self)
 
     def _flag_padding_for_reload(self) -> None:
         """Flag the params a direct reload zero-fills whole at begin; decided

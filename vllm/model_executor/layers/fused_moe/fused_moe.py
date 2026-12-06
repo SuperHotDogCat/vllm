@@ -1754,8 +1754,13 @@ direct_register_custom_op(
 
 def _weights_host_resident(*weights: torch.Tensor) -> bool:
     """True when any of the expert weights is read from host memory in place,
-    as UVA weight offloading (`--offload-backend uva`) leaves them."""
-    return any(getattr(w, "_vllm_is_uva_offloaded", False) for w in weights)
+    as UVA weight offloading (`--offload-backend uva`) or MoE expert
+    offloading (`--moe-offload-counts`) leaves them."""
+    return any(
+        getattr(w, "_vllm_is_uva_offloaded", False)
+        or getattr(w, "_vllm_host_resident", False)
+        for w in weights
+    )
 
 
 def _prepare_expert_assignment(
