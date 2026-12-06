@@ -51,6 +51,11 @@ from vllm.config.compilation import CompilationMode, CUDAGraphMode, PassConfig
 from vllm.config.kernel import IrOpPriorityConfig
 from vllm.config.load import LoadConfig
 from vllm.config.mamba import MambaBackendEnum
+from vllm.config.offload import (
+    OffloadConfig,
+    PrefetchOffloadConfig,
+    UVAOffloadConfig,
+)
 from vllm.config.profiler import ProfilerConfig
 from vllm.config.quantization import QuantizationConfigArgs
 from vllm.config.speculative import _validate_qwen3_omni_dspark
@@ -2372,6 +2377,31 @@ def test_engram_rejects_elastic_cross_dp(option):
     parallel.enable_elastic_ep = True
     with pytest.raises(ValueError, match=f"{option}.*elastic EP"):
         EngramConfig(**{option: True}).verify_parallel_config(parallel)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"uva": UVAOffloadConfig(cpu_offload_moe_counts="counts.json")},
+        {
+            "offload_backend": "prefetch",
+            "uva": UVAOffloadConfig(
+                cpu_offload_gb=1, cpu_offload_moe_counts="counts.json"
+            ),
+        },
+        {
+            "uva": UVAOffloadConfig(
+                cpu_offload_gb=1, cpu_offload_moe_counts="counts.json"
+            ),
+            "prefetch": PrefetchOffloadConfig(offload_group_size=2),
+        },
+    ],
+    ids=["no-budget", "prefetch-backend", "auto-selects-prefetch"],
+)
+def test_moe_offload_counts_need_uva_budget(kwargs):
+    """A counts file must not be silently ignored by a run without UVA offload."""
+    with pytest.raises(ValueError, match="cpu_offload_moe_counts needs"):
+        OffloadConfig(**kwargs)
 
 
 def test_engram_dp_shared_memory_requires_cpu_offload():

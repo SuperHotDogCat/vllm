@@ -43,6 +43,20 @@ class UVAOffloadConfig:
     This allows distinguishing parameters like "w2_weight" and "w2_weight_scale".
     """
 
+    cpu_offload_moe_counts: str | None = None
+    """Path to MoE routing counts, a JSON object `{layer_id: {expert_id: count}}`
+    with transformer block indices as layer ids (as reported by
+    `--enable-return-routed-experts`) and global expert ids; absent experts
+    count as 0. When set, `cpu_offload_gb` moves the least-routed experts of
+    the MoE layers to CPU memory, within each expert weight tensor, and
+    nothing else. Needs GPU memory onlined as a NUMA node (e.g. GH200 with the
+    driver's NUMA mode); the GPU reads offloaded experts in place."""
+
+    cpu_offload_moe_policy: Literal["global", "per-layer"] = "global"
+    """How `cpu_offload_moe_counts` picks the experts kept in GPU memory:
+    `global` keeps the most-routed (layer, expert) pairs of the whole model,
+    `per-layer` the same number of most-routed experts in every layer."""
+
 
 @config
 class PrefetchOffloadConfig:
@@ -111,6 +125,16 @@ class OffloadConfig:
                     f" must be >= 1 when prefetch offloading is enabled"
                     f" (offload_group_size > 0)"
                 )
+
+        if self.uva.cpu_offload_moe_counts is not None and (
+            self.offload_backend == "prefetch"
+            or (self.offload_backend == "auto" and self.prefetch.offload_group_size)
+            or self.uva.cpu_offload_gb <= 0
+        ):
+            raise ValueError(
+                "cpu_offload_moe_counts needs cpu_offload_gb > 0 and the uva "
+                "offload backend"
+            )
 
         # Warn if both backends have non-default values
         uva_active = self.uva.cpu_offload_gb > 0

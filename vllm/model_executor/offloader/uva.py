@@ -12,6 +12,7 @@ from torch.func import functional_call
 import vllm.envs as envs
 from vllm.logger import init_logger
 from vllm.model_executor.offloader.base import BaseOffloader, should_pin_memory
+from vllm.model_executor.offloader.moe_placement import PlacementPolicy
 from vllm.utils.gpu_sync_debug import gpu_sync_allowed
 from vllm.utils.mem_utils import format_gib
 from vllm.utils.platform_utils import is_uva_available
@@ -34,6 +35,9 @@ class UVAOffloader(BaseOffloader):
         cpu_offload_max_bytes: Maximum bytes to offload to CPU.
         cpu_offload_params: Set of parameter name segments to selectively
             offload. If empty, all parameters are eligible up to the byte limit.
+        moe_counts: Path to MoE routing counts. If set, only MoE experts are
+            offloaded, the least-routed first (see `MoeExpertOffload`).
+        moe_policy: How `moe_counts` selects the experts kept on the GPU.
 
     """
 
@@ -43,10 +47,21 @@ class UVAOffloader(BaseOffloader):
         self,
         cpu_offload_max_bytes: int,
         cpu_offload_params: set[str] | None = None,
+        moe_counts: str | None = None,
+        moe_policy: PlacementPolicy = "global",
     ):
         self.cpu_offload_max_bytes = cpu_offload_max_bytes
         self.cpu_offload_bytes = 0
         self.cpu_offload_params = cpu_offload_params or set()
+        self.moe_offload = None
+        if moe_counts is not None:
+            from vllm.model_executor.offloader.moe_expert_offload import (
+                MoeExpertOffload,
+            )
+
+            self.moe_offload = MoeExpertOffload(
+                moe_counts, moe_policy, cpu_offload_max_bytes, self.targets
+            )
 
         self.pin_memory = should_pin_memory()
         self.uva_offloading = (
@@ -71,6 +86,10 @@ class UVAOffloader(BaseOffloader):
             )
         return modules
 
+    def post_init(self):
+        if self.moe_offload is not None:
+            self.moe_offload.finalize()
+
     def targets(self, param_name: str) -> bool:
         """Whether `cpu_offload_params` selects the parameter `param_name`."""
         # Dots match full segments only: "experts.w2_weight" matches
@@ -81,6 +100,9 @@ class UVAOffloader(BaseOffloader):
 
     def _maybe_offload_to_cpu(self, module: nn.Module, prefix: str = "") -> nn.Module:
         """Offload module parameters to CPU using UVA if budget allows."""
+        if self.moe_offload is not None:
+            self.moe_offload.place(module)
+            return module
         if (params := next(module.parameters(), None)) is None:
             return module
 

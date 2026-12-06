@@ -173,6 +173,8 @@ def create_offloader(offload_config: "OffloadConfig") -> BaseOffloader:
         return UVAOffloader(
             cpu_offload_max_bytes=int(uva.cpu_offload_gb * 1024**3),
             cpu_offload_params=uva.cpu_offload_params,
+            moe_counts=uva.cpu_offload_moe_counts,
+            moe_policy=uva.cpu_offload_moe_policy,
         )
     else:
         return NoopOffloader()

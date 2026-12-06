@@ -1336,6 +1336,22 @@ class VllmConfig:
                 "does not gather PCP-sharded token rows."
             )
 
+    def _verify_moe_expert_offload_compat(self) -> None:
+        """Reject features that move expert weights MoE expert offload placed."""
+        if self.offload_config.uva.cpu_offload_moe_counts is None:
+            return
+        conflicts = {
+            "pipeline parallelism": self.parallel_config.pipeline_parallel_size > 1,
+            "--enable-eplb": self.parallel_config.enable_eplb,
+            "sleep mode": self.model_config is not None
+            and self.model_config.enable_sleep_mode,
+            f"the {current_platform.device_name} platform": not (
+                current_platform.is_cuda()
+            ),
+        }
+        if found := [name for name, on in conflicts.items() if on]:
+            raise ValueError(f"--cpu-offload-moe-counts does not support {found}.")
+
     def _verify_direct_reload_compat(self) -> None:
         """Reject configurations that direct weight reload cannot support."""
         transfer = self.weight_transfer_config
@@ -1791,6 +1807,7 @@ class VllmConfig:
                 self.model_config, self.load_config
             )
         self._verify_direct_reload_compat()
+        self._verify_moe_expert_offload_compat()
 
         # "dummy" reads no weights at all, and the sharded formats read a vLLM
         # state dict, which stores tied word embeddings under the lm_head only.
