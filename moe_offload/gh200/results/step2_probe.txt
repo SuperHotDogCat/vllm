@@ -1,0 +1,18 @@
+2026-12-07T03:22:27+09:00
+gh1
+/usr/bin/python3
+Python 3.12.3
+python 3.12.3 torch 2.14.0a0+4fdf77b940.nv26.08 page 65536
+vllm import failed: No module named 'vllm'
+WRAP: ok cuda:0 torch.bfloat16 (8, 2048, 768) is_cuda True
+CPU->placed copy_ exact: True
+GPU read exact (sum per expert): True
+GPU write exact: True
+matmul vs HBM copy exact: True
+page residency: 384 pages, misplaced=0, sample=[1, 0, 0, 1, 1, 0, 0, 0]
+cudaMemGetInfo free delta after binding 9437184 B to node 1: 9437184
+deleter ran (munmap): True live: 0
+GPU read bandwidth node 1: 3668 GB/s
+GPU read bandwidth node 0: 370 GB/s
+leak check: live mappings 0 unmapped calls 3
+EXIT=0

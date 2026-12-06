@@ -1,0 +1,280 @@
+# MoE offload on GH200 — vLLM — working plan
+
+## Arguments
+- target: `vllm` → cloned https://github.com/vllm-project/vllm (shallow) into
+  `/home/c64088/moeoffloadexperimenttest/vllm2/vllm`
+- commit: `b338d2085f78c39e0085b80daf79ba70f7021fc0` (2026-12-06); branch `moe-offload-gh200` (no commits yet)
+- `--interactive`: yes — user runs all GH200 steps and pastes results
+- user question: can MoE offload be built by reusing `UVAOffloader`'s processing?
+
+## Status
+- [x] Phase 0 target resolved
+- [x] Phase 1 env check — results below (RT1)
+- [~] Phase 2 recon — offload path done (below); quant-method survey pending model choice
+- [x] Phase 3 design — confirmed 2026-12-07 (user: BF16+FP8 **and MXFP4/int4**, reuse --cpu-offload-gb, Qwen3-30B-A3B test, go)
+- [x] Phase 4 implemented (see below); CPU tests pass locally
+- [ ] Phase 5 — RT3 `step3.sh` handed to user
+- [ ] Phase 4–6
+
+## Phase 1 results (RT1, `moe_offload/gh200/results/step1.txt`, host gh1, 2026-12-07)
+- 1 × GH200 480GB (HBM 97871 MiB, 95 GiB visible to torch); Supermicro ARS-111GL-NHR; aarch64, kernel
+  5.14.0-741.29.1.el9_9.aarch64+64k; container Ubuntu 24.04 (NGC torch 2.14.0a0 nv26.08, CUDA 13.4, python 3.12.3).
+- Driver 620.70.10 (UMD 13.5), **CoherentGPUMemoryMode = numa** (not CDMM).
+- NUMA: node 0 = Grace (72 CPUs, 489905 MB); **node 1 = HBM, CPU-less, 97280 MB**; nodes 2–8 empty (MIG placeholders).
+- ATS: Addressing Mode ATS, `pageableMemoryAccess=1`, `usesHostPageTables=1`; `hostNumaId=0`;
+  `hostNumaVmmSupported=1`; `CU_MEM_LOCATION_TYPE_HOST_NUMA` present (egm possible too).
+- **Page size 64 KiB; THP = always** → PMD huge page is 512 MiB: `MADV_NOHUGEPAGE` on every numa mapping is mandatory.
+- libnuma + `numaif.h` present; nvcc 13.4, cmake, ninja, gcc 13.3.
+- vLLM on the node is the shared source tree (`/workspace/moeoffloadexperimenttest/vllm2/vllm` = this checkout),
+  **not built/installed** (no `_C*.so`, no `_version`). → RT2 builds it (`step2_build.sh`).
+- Verdict: **`numa` backend viable** (GPU node 1, CPU node 0), `auto` → numa. egm available as fallback.
+  Single GPU → multi-GPU modes can't be tested here; design them to fail at startup or be per-rank-correct.
+- Q1 answered: shared filesystem (agent home ↔ `/workspace` in container); source build needed.
+
+## Phase 2 recon (offload path)
+
+### Existing UVA offload = archetype A
+- `vllm/config/offload.py`: `OffloadConfig.offload_backend` (`auto|uva|prefetch`), `UVAOffloadConfig.cpu_offload_gb`
+  (GiB offloaded **per GPU**), `cpu_offload_params` (name-segment filter). CLI in `vllm/engine/arg_utils.py:1480-1484`,
+  built at `arg_utils.py:2935`.
+- `vllm/model_executor/offloader/base.py:142 create_offloader` → `set_offloader` in each worker's model runner
+  (`vllm/v1/worker/gpu/model_runner.py:391`), so the config already reaches every TP/EP/PP worker.
+- `vllm/model_executor/models/utils.py:1002 make_layers` calls `get_offloader().wrap_modules(...)` on each decoder layer
+  **right after construction, before checkpoint load** (Ground rule 2 hook). Also called for towers
+  (`interfaces.py:447`), transformers backend (`transformers/base.py:750`), whisper.
+- `vllm/model_executor/offloader/uva.py:_maybe_offload_to_cpu`: per parameter, greedy in layer order until
+  `cpu_offload_gb` is spent: `p.data.to("cpu").pin_memory()` → `get_accelerator_view_from_cpu_tensor`
+  (`csrc/cuda_view.cu`: `cudaHostGetDevicePointer` + `torch::stable::from_blob` with a keep-alive deleter) →
+  `p.data = view`, `p._vllm_is_uva_offloaded = True`. Granularity: **whole tensor**.
+- Consumers of the marker:
+  - `model_loader/utils.py:217 device_loading_context`: if `process_weights_after_loading` replaced a UVA param with a
+    fresh device tensor, re-offload it (pinned copy + view).
+  - `layers/fused_moe/fused_moe.py:1755 _weights_host_resident`: Triton skips naive block assignment for host-resident
+    weights (groups each expert's tokens → one read per expert). Correct for CPU-resident experts too.
+- Load-time HBM peak with UVA today: one decoder layer's parameters (allocated on GPU at construction, then moved).
+
+### MoE tensors
+- `layers/fused_moe/unquantized_fused_moe_method.py:65 create_weights`: `w13_weight (E, 2I, H)`, `w2_weight (E, H, I)`,
+  optional `w13_bias (E, 2I)`, `w2_bias (E, H)`; E leading. Owner module: `RoutedExperts`
+  (`routed_experts.py`), name in `self.layer_name` (e.g. `model.layers.12.mlp.experts`);
+  `models/utils.py:1254 extract_layer_index` gives the block index.
+- `process_weights_after_loading` (`unquantized_fused_moe_method.py:216`) → `_setup_kernel` →
+  `convert_to_unquantized_kernel_format` → `replace_parameter` (`model_executor/utils.py:179`), which **copies into the
+  existing storage** when shape/stride/dtype/device match (placement kept), otherwise rebinds `.data` (placement lost
+  → caught by `device_loading_context` re-offload). ROCm padding irrelevant on GH200.
+- Quant survey (subagent, verify before relying): `replace_parameter` (`model_executor/utils.py:179`, `_in_own_storage`
+  `:140`) keeps the Parameter object and **copies the result into the old storage whenever it is not larger**; only a
+  larger result (padding, bf16→fp32 bias) or `uses_meta_device` (online quant) rebinds to new storage.
+  | method / backend | default SM90 | storage kept | note |
+  |---|---|---|---|
+  | unquantized FLASHINFER_CUTEDSL | yes (BF16) | yes (interleave, same size) | `oracle/unquantized.py:80-85,490-497` |
+  | unquantized TRITON | fallback | yes | `:522-529` |
+  | unquantized FLASHINFER_TRTLLM / CUTLASS | last | TRTLLM rebinds if I padded to 128 | `:484-520` |
+  | unquantized MOONEP | no | no, [E+B] layout | `:443-475` |
+  | FP8 block TRITON (Fp8MoEMethod, CT W8A8) | yes at TP/EP=1 | yes | `oracle/fp8.py:128-138,572-575` |
+  | FP8 FLASHINFER_CUTLASS / DEEPGEMM | EP>1 / no | mostly (requant) | `experts/flashinfer_cutlass_moe.py:71`, `deep_gemm_moe.py:149` |
+  | MXFP4 triton_kernels | yes | swizzled opaque layout; biases rebind (fp32) | `oracle/mxfp4.py:85-90,~1569-1603`, `quantization/mxfp4.py:385` |
+  | GPTQ/AWQ int4 HUMMING | yes (ahead of Marlin) | renames params, pads N→256 K→128 (may rebind) | `humming/moe.py:319-428,412-413` |
+  | GPTQ/AWQ MARLIN | 2nd | yes (same-size repack) | `oracle/int_wna16.py:~1757-1795` |
+  Danger: a same-size repack copied into the old storage keeps `data_ptr` but can **change which bytes belong to which
+  expert** (swizzle, scale reduction) → placement silently wrong. The post-load check must verify layout, not only ptr.
+
+### Features to check (Ground rule 4)
+- EPLB (`--enable-eplb`) moves expert weights between slots at runtime → placement goes stale.
+- Sleep mode (`enable_sleep_mode`, default off) — CuMem allocator offload.
+- KV-cache sizing from free memory after profiling; CUDA graphs (pointers stable → expected OK).
+- Weight reload / RL refit (`replace_parameter`, direct reload).
+
+## Phase 3 — Design (v1)  — status: PROPOSED, awaiting user confirmation
+
+User asked for the design before answering the open questions, so every default chosen for them is marked
+**[DEFAULT]** and can be overturned.
+
+### D1. Integration path — archetype A, inside `UVAOffloader`
+UVA offload already does "GPU computes on host memory in place", hooked at construction time
+(`make_layers` → `wrap_modules`, before checkpoint load), plumbed to every worker. v1 adds a **count-driven expert
+mode to the `uva` backend**; no new offloader class, no new `--offload-backend` value, no core-file changes.
+
+| Piece | Reused | New / changed |
+|---|---|---|
+| CLI → `OffloadConfig` → `create_offloader` → each worker | as is | 2 config fields (D2) |
+| hook `wrap_modules` (per decoder layer, pre-load) | as is | in counts mode, look for `RoutedExperts` submodules |
+| budget | `--cpu-offload-gb` (GiB moved to CPU, per GPU) | in counts mode spent on the **coldest experts only** |
+| tensor filter | `--cpu-offload-params` / `targets()` | optional restriction among per-expert tensors |
+| memory | `cuda_view.cu` pattern (`from_blob` CUDA tensor + deleter) | new host-only op: numa-placed allocation (D6) |
+| Triton host-resident strategy | `_vllm_is_uva_offloaded` marker | set it on placed params |
+| `post_init` hook (`model_runner.py:603`, after load) | as is | validation, layout check, page-residency check, placement log |
+| non-counts UVA behaviour | unchanged byte-for-byte | — |
+
+### D2. Options
+| Option (field in `UVAOffloadConfig`) | Type / default | Meaning |
+|---|---|---|
+| `--cpu-offload-moe-counts PATH` (`cpu_offload_moe_counts`) | `str \| None = None` | **new.** JSON `{layer_id: {expert_id: count}}`. Enables count mode. layer_id = transformer block index (as `extract_layer_index`, same as `--enable-return-routed-experts`), expert_id = global logical expert id **[DEFAULT]** |
+| `--cpu-offload-gb X` | existing | in count mode: GiB of expert weights (coldest first) kept in Grace memory, per GPU **[DEFAULT]** |
+| `--cpu-offload-moe-policy global\|per-layer` | `"global"` | **new.** global = hottest (layer,expert) pairs on GPU; per-layer = same k in every layer |
+| `--cpu-offload-params` | existing | optional: restrict which per-expert tensors are placed (e.g. `experts.w13_weight`) |
+| `VLLM_MOE_OFFLOAD_MEMORY=auto\|numa` | env, `auto` | debug override of the memory mechanism (vLLM puts debug knobs in `envs.py`) |
+- Budget → count: `expert_bytes` = Σ slab bytes of the placed tensors of one expert (after TP sharding);
+  `n_cpu = ceil(X GiB / expert_bytes)`, `n_gpu = max(0, pairs − n_cpu)`; per-layer: `k = n_gpu // L`. Oracle:
+  `plan_placement.py --gpu-experts n_gpu [--policy per-layer] --num-experts E`.
+- numa rounding is a named constant `GPU_UP` (straddling page → HBM), not an option: KV cache is sized from
+  memory measured after load, so ≤ (boundaries × 64 KiB) extra HBM is absorbed; every hot expert is fully in HBM.
+- Validation: `cpu_offload_moe_counts` requires `cpu_offload_gb > 0` and backend `auto|uva`; error otherwise.
+
+### D3. Placement selection — new pure module `vllm/model_executor/offloader/moe_placement.py`
+- `parse_counts(path) -> dict[int, dict[int, float]]`: strict; errors name the key: non-object, non-int key,
+  negative / non-finite count, empty file.
+- `select_gpu_experts(counts, num_experts, n_gpu, policy) -> dict[layer, frozenset[expert]]`: vendored
+  `plan_placement.py`; missing experts = 0; tie-break (-count, layer, expert).
+- `page_aligned_runs(gpu_mask, slab_bytes, page) -> list[(begin, end, is_gpu)]`: backends.md §3 algorithm, GPU_UP,
+  contiguous/covering/aligned by construction; returns requested vs effective GPU bytes.
+- Computed lazily at the first `RoutedExperts` seen (needs E and slab sizes), once per rank. Layers = the file's
+  layers. Every later MoE layer must be in the file (error naming the id, both conventions explained) and have the
+  same E / slab sizes (heterogeneous MoE layers → error in v1). `post_init`: every file layer must have been seen
+  (catches block-index vs MoE-index off-by-N); expert ids ≥ E → error at parse/plan.
+- EP: each rank plans over its **local** slots (slot → global id via `expert_map`), with its own budget;
+  fused shared-expert slots always GPU, outside the budget.
+
+### D4. Which tensors are placed
+- Per-expert params of `RoutedExperts` whose leading dim is E and whose slab ≥ page size (64 KiB):
+  w13/w2 weights (BF16, FP8). Scales, zero points, biases (slab < page) stay in HBM — logged.
+- Non-expert params are never offloaded in count mode (budget is experts only).
+
+### D5. Quantization / kernel support (Ground rule 3) **[DEFAULT]**
+- Supported v1: unquantized BF16 with FLASHINFER_CUTEDSL (SM90 default) or TRITON; FP8 block with TRITON.
+- Generic guard in `post_init` for every placed tensor: still the same storage (`data_ptr`), `shape[0] == E`,
+  `stride(0)*itemsize == slab`, and the (quant method, backend) pair is in the supported list. Otherwise **startup
+  error** naming layer, param, method, backend and how to proceed (`--moe-backend triton`, or drop the counts file).
+  No silent fallback to all-HBM. MXFP4, Humming/Marlin, MoonEP, DeepGEMM → error in v1.
+- Risk to verify in RT3: CuTe-DSL/CUTLASS kernels using TMA on system (ATS) memory. If they can't, count mode
+  will require `--moe-backend triton` with a clear startup error (no silent default change).
+
+### D6. Memory backend
+- `auto` → **numa** (this machine: NUMA mode, HBM node 1, Grace node 0, ATS). GPU node = the CPU-less node
+  holding this device's HBM, CPU node = `CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID`; both detected, never assumed.
+- If numa is not viable (CDMM, no ATS) → **startup error** in v1 naming the check that failed. `egm` (needed for
+  CDMM machines, 2 MiB granularity) and `uvm` are **deferred** **[DEFAULT]**: this node does not need them and
+  each is a second native path to maintain.
+- Native op (host-only C++, `csrc/numa_placement.cpp`, torch stable ABI, registered next to
+  `get_cuda_view_from_cpu_tensor`; raw `syscall` for mbind/move_pages → no libnuma link dependency):
+  1. `alloc_numa_placed(sizes, dtype, run_ends, run_nodes) -> Tensor(cuda)`: mmap → `MADV_NOHUGEPAGE` (THP is
+     `always`, 512 MiB pages) → assert aligned/contiguous/covering → `mbind(MPOL_BIND, MPOL_MF_STRICT|MOVE)` each run
+     → `MADV_POPULATE_WRITE` (ENOMEM reported, not an OOM kill later) → `from_blob` CUDA with a deleter that
+     `munmap`s and decrements the live-bytes counter (single owner, single release path).
+  2. `numa_page_nodes(tensor) -> Tensor[int32]`: `move_pages(…, NULL, status)` over every page.
+  3. `numa_placed_live_bytes() -> int`.
+  Every syscall checked with `STD_TORCH_CHECK`, message = call, addr, len, node, errno name + strerror.
+
+- **D6' (ADOPTED after RT2): no native op.** The user does not want a build. The same steps in pure
+  Python: ctypes syscalls (`mmap`, `madvise`, `mbind`, `move_pages`; vLLM already uses ctypes for cumem/pynccl) and a
+  DLPack capsule (kDLCUDA) wrapped by `torch.utils.dlpack.from_dlpack`, whose deleter `munmap`s. Change becomes
+  Python-only; no `csrc/`, `CMakeLists.txt` or `torch_bindings.cpp` edits. Probe: `moe_offload/gh200/step2_probe.py`.
+
+### D7. Load-time HBM peak (Ground rule 2)
+Layer is built on the GPU (as UVA today), then each placed tensor is replaced before the next layer is built and
+before weights are read: peak ≈ GPU-resident experts + one layer + caching-allocator reuse. Weight loaders then
+`copy_` into the placed tensor (H2D into ATS memory — verify in RT3).
+
+### D8. Feature compatibility (Ground rule 4) — **no default changes**
+| Feature (default) | Status with count mode |
+|---|---|
+| Options absent | byte-for-byte unchanged |
+| CUDA graphs / torch.compile (on) | compatible: pointers stable; `compile_factors` already hashes all offload fields |
+| KV-cache sizing (on) | expected compatible: HBM pages on node 1 should show in `cudaMemGetInfo`; **verify in RT3** |
+| Prefix caching, chunked prefill (on) | unaffected |
+| Default MoE backend on SM90 (CuTe-DSL) | supported; if RT3 shows it can't read ATS memory → startup error asking for `--moe-backend triton` |
+| EPLB (off) | incompatible: startup error (moves experts between slots) |
+| Sleep mode (off) | incompatible: startup error (cumem pool does not own these tensors) |
+| PP > 1 | startup error in v1 (plan needs per-stage layer set); TP, EP, DP supported per rank |
+| Spec decode with MoE draft/MTP (off) | its MoE layers are placed only if the file has their block ids, else startup error |
+| Weight reload / RL refit | loaders write in place → expected compatible, untested |
+| Non-CUDA platforms | startup error |
+
+### D9. Errors, logging, leaks (Ground rule 5)
+- Errors: Python `ValueError`/`RuntimeError` with offending path/key/layer; native `STD_TORCH_CHECK`.
+- Startup log (once per rank): per layer GPU/CPU experts + GiB; weighted GPU hit rate; per tensor backend + reason;
+  page size, rounding rule, boundaries rounded, effective − requested GPU bytes; residency check result
+  (device pages off GPU node, host pages off CPU node — non-zero → error).
+- Live-bytes counter: logged at `set_offloader(None)`; unit test allocates/frees in a loop and asserts 0.
+
+### D10. Tests (Ground rule 6, `tests/AGENTS.md`)
+- CPU-only: extend `tests/model_executor/offloader/` with `test_moe_placement.py`: parser errors, selection vs
+  `plan_placement.py` on a synthetic file (both policies, ties), `page_aligned_runs` with slabs not page multiples,
+  run < page, page 4 KiB and 64 KiB.
+- GH200: op test (placed tensor, CPU write, GPU read, page nodes, leak loop, compute-sanitizer) and an `LLM`
+  logprob comparison offload on/off with a small MoE.
+
+### D11. Non-goals v1
+Runtime re-placement, HBM prefetch/caching of hot experts, online profiling, egm/uvm, PP, EPLB.
+
+### Files touched (expected)
+`vllm/config/offload.py`, `vllm/engine/arg_utils.py`, `vllm/envs.py`, `vllm/config/vllm.py` (EPLB/sleep/PP
+rejection), `vllm/model_executor/offloader/uva.py`, **new** `vllm/model_executor/offloader/moe_placement.py`,
+**new** `csrc/numa_placement.cpp`, `csrc/ops.h`, `csrc/torch_bindings.cpp`, `CMakeLists.txt`, `vllm/_custom_ops.py`
+(if ops are wrapped there), tests. Core files: none.
+
+### Pre-existing issue found (report separately, not fixed here)
+`device_loading_context` decides "UVA param was replaced" from the `_vllm_is_uva_offloaded` attribute on the
+Parameter, but `replace_parameter` keeps the Parameter object and rebinds `.data`, so the marker survives a rebind
+and the re-offload never runs → a repacked, grown UVA tensor silently stays in HBM.
+
+## Phase 4 — Implementation (as built; supersedes D2/D5/D6/D9 where different)
+
+User decisions (2026-12-07): support MXFP4 and int4 too; reuse `--cpu-offload-gb`; block-index layer ids +
+global expert ids; Qwen3-30B-A3B BF16 for tests; no native build (D6' pure Python).
+
+- Options: `--cpu-offload-moe-counts PATH`, `--cpu-offload-moe-policy global|per-layer` (UVAOffloadConfig);
+  budget `--cpu-offload-gb`. No env knob (only `numa` exists; `auto` would equal it). Rounding: fixed GPU_UP.
+- **Quant support is generic, not per method** (D5 replaced): every method installs post-processed weights through
+  `replace_parameter`, which keeps the placed storage when the result fits (copy-in). Two hooks keep placement:
+  1. `replace_parameter` rebind branch → `numa_memory.place_like`: a grown result (Humming/TRTLLM padding) gets a
+     placed copy with the same expert placement instead of plain HBM.
+  2. `UVAOffloader.post_init` → `MoeExpertOffload.finalize` → `numa_memory.rebind`: if a same-size repack changed the
+     per-expert slab (in-place copy-in), `mbind(MPOL_MF_MOVE)` re-binds pages to the new expert boundaries.
+  Then a page-residency check over every placed tensor. Anything else (a kernel weight not in placed memory, a
+  non-expert-major replacement such as MoonEP) → startup error naming layer, param, method.
+  Open risk per method: kernels whose weight layout is not expert-major after repack (MXFP4 swizzle) are caught by
+  the checks; kernels that cannot read ATS memory (TMA?) are only caught by the e2e output comparison.
+- Files: new `vllm/model_executor/offloader/{moe_placement.py (pure), numa_memory.py (ctypes mmap/mbind/move_pages
+  + DLPack), moe_expert_offload.py (planner/placer/verifier)}`; changed `config/offload.py`, `config/vllm.py`
+  (`_verify_moe_expert_offload_compat`: PP>1, EPLB, sleep mode, non-CUDA), `engine/arg_utils.py`,
+  `offloader/base.py`, `offloader/uva.py`, `model_executor/utils.py` (replace_parameter hook); tests
+  `tests/model_executor/offloader/test_moe_placement.py`, `tests/test_config.py`. No csrc, no core files.
+- Placement happens per decoder layer right after construction (`_maybe_offload_to_cpu`), before loading;
+  placed memory is zero-filled by `MADV_POPULATE_WRITE` (ENOMEM surfaced at load).
+- Leak accounting: `numa_memory.live_bytes()`; single release path = DLPack deleter (munmap). Not logged at
+  shutdown (tensors may outlive `set_offloader(None)`); checked by the GH200 unit test's alloc/free loop instead.
+- Local verification (x86, no GPU, python 3.9 + postponed annotations): `test_moe_placement.py` 25 passed;
+  selection == `plan_placement.py` on a 48×128 synthetic file for both policies × 7 budgets (0 mismatches);
+  ruff format/check clean on all changed files. `tests/test_config.py` addition not run locally (needs vLLM).
+- GH200 scripts: `step3.sh` = `step3_unit_test.py` (module alone, by path) + e2e (`e2e_run.py` off / on /
+  whole-tensor UVA / shifted-counts negative, `e2e_compare.py` vs `plan_placement.py`). Counts are
+  **SYNTHETIC** (`make_synthetic_counts.py`): functional testing only.
+
+## Repo rules that apply (AGENTS.md)
+- Keep the design minimal, extend existing mechanisms; no new code in core files (`v1/worker/gpu/model_runner.py`
+  etc.). The draft design touches none: `create_offloader` is already called there.
+- Agree substantial changes with the user before editing; use `uv` / `.venv/bin/python`; `pre-commit run`.
+- Read `csrc/AGENTS.md` before adding the native allocator; `tests/AGENTS.md` before adding tests.
+
+## Open questions for the user
+1. ~~Code sync / install~~ → shared FS; source build (RT2).
+2. Target model(s) and quantization → [DEFAULT] BF16 + FP8-block (D5).
+3. Count-file numbering → [DEFAULT] block index + global logical expert id (D2).
+4. Budget → [DEFAULT] reuse `--cpu-offload-gb` (D2).
+5. ~~Driver mode~~ → NUMA mode.
+6. EPLB / sleep mode → [DEFAULT] startup error (D8).
+7. egm/uvm deferred (D6) — OK?
+8. Test model for RT3+ (proposal: Qwen3-30B-A3B BF16, fits in HBM so on/off is comparable)?
+
+## Round trips log
+- RT1 done: `step1_env_check.sh` → `results/step1.txt`
+- RT3 (pending): `bash moe_offload/gh200/step3.sh` → `results/step3.txt`
+- RT2 done (2026-12-07): `step2_probe.sh` → `results/step2_probe.txt`, **all pass**: DLPack wrap accepted
+  (`cuda:0`, bf16 (8,2048,768)); CPU→placed `copy_` exact; GPU read/write/matmul exact; 384 pages, misplaced=0;
+  `cudaMemGetInfo` free dropped by exactly the 9437184 B bound to node 1 (→ KV sizing sees HBM-bound pages);
+  munmap deleter ran, 0 live; GPU read BW node 1 (HBM) 3668 GB/s, node 0 (Grace via C2C) 370 GB/s (≈9.9×).
+  → **D6' adopted: pure-Python allocator, no csrc changes, no build for our change.**
+  Note: `vllm` is not importable in that python env (`No module named 'vllm'` outside the repo root; step1 showed
+  the checkout has no `_C`). E2E runs need a vLLM `_C` for this commit (user's own setup, or
+  `VLLM_USE_PRECOMPILED=1` editable install, which downloads it and compiles nothing).
