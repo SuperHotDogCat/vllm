@@ -413,6 +413,7 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
   set(VLLM_STABLE_EXT_SRC
     "csrc/torch_bindings.cpp"
     "csrc/cuda_view.cu"
+    "csrc/placed_memory.cpp"
     "csrc/cuda_utils_kernels.cu"
     "csrc/activation_kernels.cu"
     "csrc/ngram_embedding_kernels.cu"
