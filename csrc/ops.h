@@ -183,6 +183,16 @@ torch::stable::Tensor awq_dequantize(torch::stable::Tensor _kernel,
 torch::stable::Tensor get_cuda_view_from_cpu_tensor(
     torch::stable::Tensor& cpu_tensor);
 
+// Mixed HBM/CPU placed memory for coherent CPU+GPU systems (placed_memory.cpp)
+int64_t placed_granularity(int64_t backend, int64_t device, int64_t cpu_node);
+torch::stable::Tensor placed_alloc(int64_t nbytes, int64_t device,
+                                   std::vector<int64_t> range_ends,
+                                   std::vector<int64_t> range_on_gpu,
+                                   int64_t backend, int64_t cpu_node,
+                                   int64_t gpu_node);
+std::vector<int64_t> placed_memory_stats();
+std::vector<int64_t> placed_device_numa(int64_t device);
+
 // Attention kernels (shared CUDA/ROCm)
 void merge_attn_states(
     torch::stable::Tensor& output,

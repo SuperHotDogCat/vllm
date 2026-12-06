@@ -39,6 +39,13 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "output_s, int group_size, float eps, float int8_min, float int8_max) -> "
       "()");
   ops.def("get_cuda_view_from_cpu_tensor(Tensor cpu_tensor) -> Tensor");
+  ops.def(
+      "placed_granularity(int backend, int device, int cpu_node) -> int");
+  ops.def(
+      "placed_alloc(int nbytes, int device, int[] range_ends, "
+      "int[] range_on_gpu, int backend, int cpu_node, int gpu_node) -> Tensor");
+  ops.def("placed_memory_stats() -> int[]");
+  ops.def("placed_device_numa(int device) -> int[]");
 
 #ifndef USE_ROCM
 
@@ -1061,6 +1068,10 @@ STABLE_TORCH_LIBRARY_IMPL(_C_cuda_utils, CompositeExplicitAutograd,
 // available for all backends. This is the stable ABI equivalent of calling
 // ops.impl("op_name", &func) without a dispatch key in the non-stable API.
 STABLE_TORCH_LIBRARY_IMPL(_C, CompositeExplicitAutograd, ops) {
+  ops.impl("placed_granularity", TORCH_BOX(&placed_granularity));
+  ops.impl("placed_alloc", TORCH_BOX(&placed_alloc));
+  ops.impl("placed_memory_stats", TORCH_BOX(&placed_memory_stats));
+  ops.impl("placed_device_numa", TORCH_BOX(&placed_device_numa));
 #ifndef USE_ROCM
   ops.impl("cutlass_scaled_mm_supports_fp8",
            TORCH_BOX(&cutlass_scaled_mm_supports_fp8));
