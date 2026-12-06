@@ -57,6 +57,7 @@ from vllm.config import (
     ModelConfig,
     MultiModalConfig,
     ObservabilityConfig,
+    MoEOffloadConfig,
     OffloadConfig,
     ParallelConfig,
     PoolerConfig,
@@ -590,6 +591,17 @@ class EngineArgs:
     offload_num_in_group: int = PrefetchOffloadConfig.offload_num_in_group
     offload_prefetch_step: int = PrefetchOffloadConfig.offload_prefetch_step
     offload_params: set[str] = get_field(PrefetchOffloadConfig, "offload_params")
+    moe_offload_counts: str | None = MoEOffloadConfig.moe_offload_counts
+    moe_offload_gpu_experts: int | None = MoEOffloadConfig.moe_offload_gpu_experts
+    moe_offload_gpu_experts_per_layer: int | None = (
+        MoEOffloadConfig.moe_offload_gpu_experts_per_layer
+    )
+    moe_offload_gpu_budget_gib: float | None = (
+        MoEOffloadConfig.moe_offload_gpu_budget_gib
+    )
+    moe_offload_policy: str = MoEOffloadConfig.moe_offload_policy
+    moe_offload_memory: str = MoEOffloadConfig.moe_offload_memory
+    moe_offload_numa_rounding: str = MoEOffloadConfig.moe_offload_numa_rounding
     gpu_memory_utilization: float | None = CacheConfig.gpu_memory_utilization
     kv_cache_memory_bytes: int | None = CacheConfig.kv_cache_memory_bytes
     enable_extensible_kv_cache: bool | None = CacheConfig.enable_extensible_kv_cache
@@ -1498,6 +1510,11 @@ class EngineArgs:
         offload_group.add_argument(
             "--offload-params", **prefetch_kwargs["offload_params"]
         )
+        moe_offload_kwargs = get_kwargs(MoEOffloadConfig)
+        for name in moe_offload_kwargs:
+            offload_group.add_argument(
+                f"--{name.replace('_', '-')}", **moe_offload_kwargs[name]
+            )
 
         # Multimodal related configs
         multimodal_kwargs = get_kwargs(MultiModalConfig)
@@ -2942,6 +2959,17 @@ class EngineArgs:
                 offload_num_in_group=self.offload_num_in_group,
                 offload_prefetch_step=self.offload_prefetch_step,
                 offload_params=self.offload_params,
+            ),
+            moe=MoEOffloadConfig(
+                moe_offload_counts=self.moe_offload_counts,
+                moe_offload_gpu_experts=self.moe_offload_gpu_experts,
+                moe_offload_gpu_experts_per_layer=(
+                    self.moe_offload_gpu_experts_per_layer
+                ),
+                moe_offload_gpu_budget_gib=self.moe_offload_gpu_budget_gib,
+                moe_offload_policy=self.moe_offload_policy,
+                moe_offload_memory=self.moe_offload_memory,
+                moe_offload_numa_rounding=self.moe_offload_numa_rounding,
             ),
         )
 
