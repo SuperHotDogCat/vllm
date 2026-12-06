@@ -31,6 +31,7 @@ from vllm.model_executor.layers.quantization.base_config import (
     QuantizationConfig,
     resolve_quant_method,
 )
+from vllm.model_executor.offloader.placed_experts import place_routed_experts
 from vllm.utils.math_utils import cdiv
 
 if TYPE_CHECKING:
@@ -212,6 +213,7 @@ class RoutedExperts(PluggableLayer):
         self.quant_method.create_weights(layer=self, **moe_quant_params)
 
         self.lora_base_layer_prefix = ""
+        place_routed_experts(self)
 
     # TODO(bnell): Temporary hack. Get rid of this.
     def _replace_quant_method(self, quant_method: FusedMoEMethodBase):

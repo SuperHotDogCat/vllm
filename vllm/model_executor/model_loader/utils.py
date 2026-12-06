@@ -21,6 +21,10 @@ from vllm.config import (
 )
 from vllm.logger import init_logger
 from vllm.model_executor.layers.attention import is_deferred_attention_layer
+from vllm.model_executor.offloader.placed_experts import (
+    expert_placement_context,
+    finalize_expert_placement,
+)
 from vllm.model_executor.layers.quantization.base_config import (
     QuantizationConfig,
     QuantizeMethodBase,
@@ -182,7 +186,11 @@ def process_weights_after_loading(
                 if isinstance(quant_method, (OnlineLinearBase, OnlineMoEMethodBase))
                 else nullcontext()
             )
-            with loading_context, timing_context:
+            with (
+                loading_context,
+                timing_context,
+                expert_placement_context(module),
+            ):
                 quant_method.process_weights_after_loading(module)
             # process_weights_after_loading may swap in freshly-created
             # Parameters (e.g. FP8 requantization), which are stamped with the
@@ -213,6 +221,8 @@ def process_weights_after_loading(
     # @kylesayrs @jerryzh168 this can be removed if callers move to `reload_weights`
     if model_config.quantization == "torchao":
         set_torchao_reload_attrs(model, model_config)
+
+    finalize_expert_placement()
 
 
 @contextmanager
