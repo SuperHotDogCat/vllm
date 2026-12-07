@@ -257,3 +257,17 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - HBM-at-weights-loaded metric was empty: vLLM re-applies `dictConfig` during `LLM()`, dropping the
   added log handler. Now measured by wrapping `GPUModelRunner.load_model` (both runner classes).
 - GPTQ offload on was interrupted (KeyboardInterrupt) during Humming kernel config selection.
+
+### Round 3c (`results/step3.txt`, 2026-12-07, git 0e9b1efe0)
+- **Qwen3-30B-A3B-GPTQ-Int4 (Humming WNA16 MoE): all PASS.** Placement == oracle (48 layers), 0 pages
+  misplaced after generation, greedy 8/8 identical, ppl 7.8278 = off, HBM at weights loaded
+  17.31 -> 10.40 GiB (6.91 GiB saved for 6.75 GiB CPU-resident experts), load peak 21.04 -> 14.41 GiB,
+  KV blocks 42158 -> 46862, all placed memory released on delete. Hidden-copy guard did not trip
+  (Humming re-layout re-placed via `place_params`).
+- BF16 (Instruct) and block FP8 (Thinking-FP8): the Triton fused-MoE launch rejects the weights:
+  "Pointer argument cannot be accessed from Triton (cpu tensor?)" — Triton's launcher checks each
+  pointer with `cuPointerGetAttribute`, which fails for unregistered pageable (mmap) memory.
+- gpt-oss-20b (MXFP4, Triton matmul_ogs, Hopper layout): storage hook placed w13/w2, then an illegal
+  memory access in the first kernels — likely TMA descriptors over ATS-only pageable memory.
+- Round 4: probe Triton pointer + TMA loads on numa / numa + cudaHostRegister(base granule) /
+  numa + cudaHostRegister(all) / egm, with GPU-half and CPU-half read bandwidth; egm e2e reruns.
