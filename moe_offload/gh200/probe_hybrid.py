@@ -235,6 +235,8 @@ def run(variant, frac):
             w = buf[:nbytes].view(torch.bfloat16).view(shape)
             w.copy_(src)
             del src
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()  # keep the HBM node free for placed pages
             ws[name] = (w, buf, gpu_bytes, nbytes)
         layers.append(ws)
     torch.cuda.synchronize()
@@ -304,9 +306,11 @@ def main():
                          if ln.startswith(("RESULT", "INFO"))]
                 print("\n".join(lines))
                 if p.returncode != 0:
-                    err = [ln for ln in (p.stdout + p.stderr).splitlines()
-                           if "Error" in ln or "error" in ln][-3:]
-                    print(f"FAIL {v} {frac} exit {p.returncode}: " + " | ".join(err)[:400])
+                    tail = [ln for ln in (p.stdout + p.stderr).splitlines()
+                            if not ln.startswith("W12") and "Enum subclass" not in ln][-12:]
+                    print(f"FAIL {v} {frac} exit {p.returncode}"
+                          + (" (SIGKILL: likely the OOM killer)" if p.returncode == -9 else "")
+                          + ":\n    " + "\n    ".join(ln[:250] for ln in tail))
                     continue
                 res[(v, frac)] = json.load(open(t.name))
     ref = res.get(("cudamalloc", 1.0))

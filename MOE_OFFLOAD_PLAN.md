@@ -411,3 +411,5 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
 - Conclusions so far: hybrid mapping is not constructible with the CUDA driver here; large folios are
   unavailable on this kernel; at 4.7 GiB numa has no HBM-side overhead. The 15% e2e loss (BF16, 1.0,
   b64) remains unexplained — either footprint-dependent translation cost or an e2e-only effect.
+- Round 10 (user: one more round; if it fails, stop and wrap up): all-in-HBM fused_experts at 4 / 16 /
+  32 layers, cudaMalloc vs numa vs egm, full failure text, probe frees its staging buffers.
