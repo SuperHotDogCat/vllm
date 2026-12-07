@@ -25,9 +25,12 @@ import os
 import subprocess
 import sys
 
-E, H, I, TOPK, LAYERS = 128, 2048, 768, 8, 4
+E, H, I, TOPK = 128, 2048, 768, 8
+LAYERS = int(os.environ.get("PROBE_LAYERS", "4"))
 GRAN = 2 << 20
-VARIANTS = ["cudamalloc", "numa", "egm", "hybrid-reserve", "hybrid-holes"]
+VARIANTS = os.environ.get(
+    "PROBE_VARIANTS", "cudamalloc numa egm hybrid-reserve hybrid-holes").split()
+FRACTIONS = [float(f) for f in os.environ.get("PROBE_FRACTIONS", "1.0 0.5").split()]
 
 
 # ------------------------------------------------------------------ ctypes
@@ -39,7 +42,7 @@ libc.munmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
 libc.madvise.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
 libc.syscall.restype = ctypes.c_long
 PROT_RW, MAP_PRIVATE, MAP_ANON, MAP_FIXED, MAP_NORESERVE = 3, 0x02, 0x20, 0x10, 0x4000
-MADV_NOHUGEPAGE, MADV_POPULATE_WRITE, SYS_MBIND = 15, 23, 235
+MADV_HUGEPAGE, MADV_NOHUGEPAGE, MADV_POPULATE_WRITE, SYS_MBIND = 14, 15, 23, 235
 
 
 def errno_str():
@@ -56,10 +59,12 @@ def mbind(addr, length, node):
         raise OSError(f"mbind({addr:#x}, {length}) -> {errno_str()}")
 
 
-def system_pages(addr, length, node):
-    """Bind [addr, addr+length) (already mapped RW anon) to `node`, populate."""
-    if libc.madvise(ctypes.c_void_p(addr), length, MADV_NOHUGEPAGE) != 0:
-        raise OSError(f"madvise NOHUGEPAGE -> {errno_str()}")
+def system_pages(addr, length, node, huge=False):
+    """Bind [addr, addr+length) (already mapped RW anon) to `node`, populate.
+    huge: allow (m)THP folios instead of forcing base pages."""
+    adv = MADV_HUGEPAGE if huge else MADV_NOHUGEPAGE
+    if libc.madvise(ctypes.c_void_p(addr), length, adv) != 0:
+        raise OSError(f"madvise {adv} -> {errno_str()}")
     mbind(addr, length, node)
     if libc.madvise(ctypes.c_void_p(addr), length, MADV_POPULATE_WRITE) != 0:
         raise OSError(f"madvise POPULATE_WRITE -> {errno_str()}")
@@ -157,6 +162,18 @@ def alloc(torch, variant, nbytes, gpu_bytes, dev, gpu_node, cpu_node, cudart):
     """uint8 CUDA tensor of nbytes; [0, gpu_bytes) on GPU, rest on Grace."""
     if variant == "cudamalloc":
         return torch.empty(nbytes, dtype=torch.uint8, device="cuda")
+    if variant == "numa-thp":
+        # numa as today, but the kernel may back ranges with large folios
+        # (mTHP / THP); bind before populate so folios come from the node
+        raw = libc.mmap(None, nbytes + GRAN, PROT_RW, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0)
+        base = (raw + GRAN - 1) // GRAN * GRAN
+        for b, e, node in ((0, gpu_bytes, gpu_node), (gpu_bytes, nbytes, cpu_node)):
+            if e > b:
+                system_pages(base + b, e - b, node, huge=True)
+        rc = cudart.cudaHostRegister(base, nbytes, 1)
+        if int(rc) != 0:
+            raise RuntimeError(f"cudaHostRegister -> {rc}")
+        return u8_view(torch, base, nbytes, dev)
     if variant in ("numa", "egm"):
         from vllm.model_executor.offloader.expert_placement import PlacedRange
         from vllm.model_executor.offloader.placed_experts import alloc_placed_tensor
@@ -204,32 +221,39 @@ def run(variant, frac):
     torch.zeros(1, device="cuda")  # context for the driver API
     gpu_node, cpu_node, *_ = torch.ops._C.placed_device_numa(dev)
     cudart = torch.cuda.cudart()
-    g = torch.Generator().manual_seed(0)
+    g = torch.Generator(device="cuda").manual_seed(0)
     shapes = {"w1": (E, 2 * I, H), "w2": (E, H, I)}
     layers, ok_place = [], True
     for _ in range(LAYERS):
         ws = {}
         for name, shape in shapes.items():
-            src = (torch.randn(shape, generator=g) * 0.02).to(torch.bfloat16)
+            src = (torch.randn(shape, generator=g, device="cuda") * 0.02).to(torch.bfloat16)
             nbytes = src.numel() * 2
             slab = nbytes // E
             gpu_bytes = int(E * frac) * slab
             buf = alloc(torch, variant, nbytes, gpu_bytes, dev, gpu_node, cpu_node, cudart)
             w = buf[:nbytes].view(torch.bfloat16).view(shape)
             w.copy_(src)
+            del src
             ws[name] = (w, buf, gpu_bytes, nbytes)
         layers.append(ws)
     torch.cuda.synchronize()
     # residency of the system-page part (CPU ranges must be on the Grace node)
-    if variant != "cudamalloc" and frac < 1.0 and variant != "egm":
+    if variant not in ("cudamalloc", "egm"):
         res = _PageResidency()
         bad = 0
         for ws in layers:
             for w, buf, gb, nb in ws.values():
-                nodes = res.nodes(buf.data_ptr() + gb, buf.data_ptr() + nb)
-                bad += int((nodes != cpu_node).sum())
+                if variant.startswith("hybrid"):
+                    gb_check = [(gb, nb, cpu_node)]
+                else:
+                    gb_check = [(0, gb, gpu_node), (gb, nb, cpu_node)]
+                for b, e_, node in gb_check:
+                    if e_ > b:
+                        nodes = res.nodes(buf.data_ptr() + b, buf.data_ptr() + e_)
+                        bad += int((nodes != node).sum())
         ok_place = bad == 0
-        print(f"RESULT {variant} {frac} CPU-range pages off the CPU node: {bad}")
+        print(f"RESULT {variant} {frac} pages off their node: {bad}")
     out = {}
     gx = torch.Generator(device="cuda").manual_seed(1)
     with set_current_vllm_config(VllmConfig()):
@@ -269,7 +293,7 @@ def main():
     import tempfile
 
     res = {}
-    for frac in (1.0, 0.5):
+    for frac in FRACTIONS:
         for v in VARIANTS:
             if v == "cudamalloc" and frac < 1.0:
                 continue

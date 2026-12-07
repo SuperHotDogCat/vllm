@@ -390,3 +390,13 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
   mapping with CUDA reservations in munmap'ed holes) vs cudaMalloc / numa / egm; timed with vLLM's
   Triton `fused_experts` (Qwen3-30B-A3B shapes, 4 layers, uniform top-8 routing, batch 1 and 64) at
   GPU fraction 1.0 and 0.5; outputs compared with the cudaMalloc run; CPU-range page residency.
+
+### Round 8 (`results/step8.txt`, 2026-12-08, git 5c186fdef)
+- fused_experts, 4 layers (~4.7 GiB): all-in-HBM numa 350.4 us/layer at b64 vs cudaMalloc 349.9,
+  egm 349.5 — **no overhead at this footprint**; page size alone is not visible here.
+- 0.5 on GPU: numa b64 1773.5 us (x5.07), egm 6737.4 (x19.3); b1 numa x0.98, egm x2.52.
+- Hybrid constructions both fail: MAP_FIXED system pages inside a CUDA reservation -> "invalid
+  argument" on use; cuMemAddressReserve does not honour a fixed address in an munmap'ed hole.
+- Round 9: same timing at 48 layers (full BF16 expert footprint; e2e lost 15% at b64, gpt-oss with
+  12 GiB of experts only 2%, so the cost may grow with footprint), plus `numa-thp` (bind, then
+  MADV_HUGEPAGE so the kernel may use mTHP/THP folios), with the kernel's THP settings recorded.
