@@ -413,3 +413,33 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
   b64) remains unexplained — either footprint-dependent translation cost or an e2e-only effect.
 - Round 10 (user: one more round; if it fails, stop and wrap up): all-in-HBM fused_experts at 4 / 16 /
   32 layers, cudaMalloc vs numa vs egm, full failure text, probe frees its staging buffers.
+
+### Round 10 (`results/step10.txt`, 2026-12-08, git 98bc926c8) — failed; stop per user decision
+- HBM node 1 had only 34.7 of 99.6 GB free at the start (something else on gh1 holds ~60 GB of it;
+  dmesg still shows the round-9 OOM kill, CONSTRAINT_MEMORY_POLICY nodemask=1).
+- All-in-HBM fused_experts, us/layer at b64 (x vs cudaMalloc):
+  4 layers: cudaMalloc 475.5, numa 473.0 (x0.99), egm 474.4 (x1.00) — b1 cudaMalloc 270.6 is an outlier.
+  16 layers: cudaMalloc 392.3, numa 413.3 (x1.05), egm 476.9 (x1.22).
+  32 layers: cudaMalloc 867.2 (anomalous), numa 450.7 with 9977 pages off node 1, egm cuMemCreate OOM.
+- Outputs matched cudaMalloc everywhere. The 32-layer point is invalid (node-1 memory exhausted);
+  absolute numbers drift ~35% between rounds 8 and 10 at 4 layers, so the 5% at 16 layers is within
+  noise. No footprint trend can be claimed.
+- Note: with MPOL_BIND|STRICT|MOVE the 9977 off-node pages should have been an allocation failure, not
+  a silent fallback; `place_params` checks residency and reports misplacement, so in vLLM this would
+  surface in the placement report — operators should check it when node 1 is under pressure.
+
+## Phase 7 — Wrap-up (2026-12-08)
+- Delivered: `--moe-offload-*` options; count-based global/per-layer placement; numa (default) and egm
+  backends; BF16, FP8 (block/per-tensor), GPTQ int4, MXFP4 (gpt-oss, triton_kernels storages hooked and
+  logged) verified end to end on GH200 (identical greedy output and ppl, placement == oracle, 0
+  misplaced pages, memory released, default launch untouched).
+- Known limitations:
+  1. numa all-in-HBM costs up to 15% at batch 64 for BF16 Qwen3-30B-A3B e2e (2% gpt-oss); not
+     reproduced in kernel-level probes up to 16 layers; cause unexplained (64 KiB system-page
+     translation is the leading hypothesis). Use offload only when experts must leave HBM, or egm when
+     everything fits (egm is 4x slower on the Grace side).
+  2. Hybrid VMM+system mapping not constructible with this driver; 2 MiB folios unavailable on this
+     kernel (no mTHP; PMD THP is 512 MiB).
+  3. egm is refused for triton_kernels formats (gpt-oss MXFP4): incorrect results on GH200.
+  4. Count collection for gpt-oss needs `--moe-backend triton_unfused`; the container's triton_kernels
+     must be replaced by vLLM's vendored copy.
