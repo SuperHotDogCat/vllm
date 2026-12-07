@@ -1,7 +1,10 @@
 // Mixed-placement memory for coherent CPU+GPU systems (GH200): one virtual
 // range whose page-aligned byte ranges are backed by GPU HBM or CPU memory,
-// returned as a uint8 CUDA tensor. The tensor's deleter is the only release
-// path; byte counters make leaks visible (placed_memory_stats).
+// handed out as a legacy DLPack DLManagedTensor (uint8, CUDA). Its deleter is
+// the only release path; byte counters make leaks visible (placed_memory_stats).
+// DLPack instead of torch::stable::from_blob: from_blob resolves the device from
+// the pointer (cudaPointerGetAttributes), which rejects pageable mmap memory;
+// torch's DLPack import takes the device from the descriptor.
 //
 // Backends: 0 = numa (mmap + mbind, GPU access through ATS), 1 = egm (CUDA
 // VMM with DEVICE / HOST_NUMA physical allocations).
@@ -32,6 +35,44 @@
 #endif
 
 namespace {
+
+// DLPack v0.x ABI (legacy "dltensor" capsule), defined here to keep the
+// extension free of non-stable torch headers.
+struct DlpDevice {
+  int32_t device_type;
+  int32_t device_id;
+};
+struct DlpDataType {
+  uint8_t code;
+  uint8_t bits;
+  uint16_t lanes;
+};
+struct DlpTensor {
+  void* data;
+  DlpDevice device;
+  int32_t ndim;
+  DlpDataType dtype;
+  int64_t* shape;
+  int64_t* strides;
+  uint64_t byte_offset;
+};
+struct DlpManagedTensor {
+  DlpTensor dl_tensor;
+  void* manager_ctx;
+  void (*deleter)(DlpManagedTensor*);
+};
+constexpr int32_t kDLCUDA = 2;
+constexpr uint8_t kDLUInt = 1;
+
+struct PlacedDLPack {
+  DlpManagedTensor managed;
+  int64_t shape[1];
+  std::shared_ptr<void> owner;
+};
+
+void placed_dlpack_deleter(DlpManagedTensor* t) {
+  delete static_cast<PlacedDLPack*>(t->manager_ctx);
+}
 
 constexpr int64_t kNuma = 0;
 constexpr int64_t kEgm = 1;
@@ -320,7 +361,7 @@ int64_t placed_granularity(int64_t backend, int64_t device, int64_t cpu_node) {
   return 0;
 }
 
-torch::stable::Tensor placed_alloc(int64_t nbytes, int64_t device,
+int64_t placed_alloc(int64_t nbytes, int64_t device,
                                    std::vector<int64_t> range_ends,
                                    std::vector<int64_t> range_on_gpu,
                                    int64_t backend, int64_t cpu_node,
@@ -352,12 +393,20 @@ torch::stable::Tensor placed_alloc(int64_t nbytes, int64_t device,
     owner = m;
 #endif
   }
-  return torch::stable::from_blob(
-      ptr, {nbytes}, {1},
-      torch::stable::Device(torch::headeronly::DeviceType::CUDA,
-                            static_cast<int32_t>(device)),
-      torch::headeronly::ScalarType::Byte,
-      [owner](void*) mutable { owner.reset(); });
+  auto* pack = new PlacedDLPack{};
+  pack->shape[0] = nbytes;
+  pack->owner = std::move(owner);
+  DlpTensor& t = pack->managed.dl_tensor;
+  t.data = ptr;
+  t.device = {kDLCUDA, static_cast<int32_t>(device)};
+  t.ndim = 1;
+  t.dtype = {kDLUInt, 8, 1};
+  t.shape = pack->shape;
+  t.strides = nullptr;  // compact
+  t.byte_offset = 0;
+  pack->managed.manager_ctx = pack;
+  pack->managed.deleter = placed_dlpack_deleter;
+  return static_cast<int64_t>(reinterpret_cast<intptr_t>(&pack->managed));
 }
 
 std::vector<int64_t> placed_memory_stats() {

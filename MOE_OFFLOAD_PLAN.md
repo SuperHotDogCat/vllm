@@ -183,3 +183,20 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   does not re-checkout a populated source dir when the pin changes.
 - Fix: `build.sh` hashes the CMake files holding the pins and removes `.deps` when the hash differs
   from the one stamped after the last build.
+
+### Round 2d (`results/step2.txt`, 2026-12-07, git 2dfcd5986)
+- Build **passed** (411 s, `.deps` refetched); all four `placed_*` ops registered.
+- CPU unit tests 20/20; oracle 10/10; CLI parse + 3 rejections PASS; compute-sanitizer 0 errors / 0 leaks
+  (it ran on a process that failed early, so it covers little).
+- helper_test FAIL at the first `placed_alloc`: `torch::stable::from_blob` resolves the device via
+  `cudaPointerGetAttributes`, which reports pageable mmap memory as unregistered ("pointer resides on
+  host memory and is not registered with any CUDA device"). The probe (round 1b) worked because it
+  went through DLPack, whose import takes the device from the descriptor.
+- Fix: `placed_alloc` returns a legacy `DLManagedTensor*` (structs defined locally, deleter frees the
+  mapping); `placed_experts.alloc_placed_tensor` wraps it in a `dltensor` capsule and calls
+  `torch.from_dlpack`.
+- Found while fixing: placements were tracked with `weakref.ref` to the temporary buffer tensor, which
+  dies when `_place_param` returns (only views survive), so every placement would have looked freed
+  (re-placement on each scan, no residency check, empty report). Now tracked with `StorageWeakRef`
+  on the storage; helper_test checks that a view alone keeps the mapping alive and that freeing it
+  expires the reference and returns the byte counters to zero.

@@ -32,7 +32,7 @@ STABLE_TORCH_LIBRARY_FRAGMENT(_C, ops) {
       "placed_granularity(int backend, int device, int cpu_node) -> int");
   ops.def(
       "placed_alloc(int nbytes, int device, int[] range_ends, "
-      "int[] range_on_gpu, int backend, int cpu_node, int gpu_node) -> Tensor");
+      "int[] range_on_gpu, int backend, int cpu_node, int gpu_node) -> int");
   ops.def("placed_memory_stats() -> int[]");
   ops.def("placed_device_numa(int device) -> int[]");
 

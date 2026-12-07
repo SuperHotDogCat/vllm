@@ -14,8 +14,11 @@ import sys
 import torch
 
 import vllm._custom_ops  # noqa: F401  (loads torch.ops._C)
-from vllm.model_executor.offloader.expert_placement import align_runs, expert_runs, gpu_bytes
-from vllm.model_executor.offloader.placed_experts import _PageResidency, placed_memory_stats
+from vllm.model_executor.offloader.expert_placement import (
+    PlacedRange, align_runs, expert_runs, gpu_bytes)
+from torch.multiprocessing.reductions import StorageWeakRef
+from vllm.model_executor.offloader.placed_experts import (
+    _PageResidency, alloc_placed_tensor, placed_memory_stats)
 
 failures = []
 
@@ -55,8 +58,7 @@ def main():
                 ranges = align_runs(runs, gran, rounding)
                 nbytes = E * slab
                 free0 = torch.cuda.mem_get_info(dev)[0]
-                buf = torch.ops._C.placed_alloc(ranges[-1].end, dev, [r.end for r in ranges],
-                                                [int(r.on_gpu) for r in ranges], bid, cpu_node, gpu_node)
+                buf = alloc_placed_tensor(ranges, dev, bid, cpu_node, gpu_node)
                 t = buf[:nbytes].view(dtype).view(shape)
                 src = (torch.randint(0, 120, shape, dtype=torch.uint8).to(dtype)
                        if dtype == torch.uint8 else torch.randn(shape, dtype=dtype))
@@ -84,6 +86,21 @@ def main():
     torch.cuda.synchronize()
     stats = placed_memory_stats()
     check("all bytes released after tests", stats["numa_live"] == 0 and stats["egm_live"] == 0, str(stats))
+    # a view alone keeps the mapping alive; the storage weakref (used by the
+    # placer to tell live placements) follows the mapping, not the tensor object
+    for bid in (0, 1):
+        gran = torch.ops._C.placed_granularity(bid, dev, cpu_node)
+        ranges = align_runs(expert_runs(on_gpu, 1 << 20), gran, "gpu-up")
+        b = alloc_placed_tensor(ranges, dev, bid, cpu_node, gpu_node)
+        ref = StorageWeakRef(b.untyped_storage())
+        view = b[: 1 << 20].view(torch.bfloat16)
+        del b
+        live_with_view = not ref.expired() and placed_memory_stats()["numa_live" if bid == 0 else "egm_live"] > 0
+        del view
+        torch.cuda.synchronize()
+        freed = ref.expired() and placed_memory_stats()["numa_live" if bid == 0 else "egm_live"] == 0
+        check(f"backend {bid} lifetime follows views", live_with_view and freed,
+              f"live_with_view={live_with_view} freed={freed}")
     # leak loop: repeated allocate/free must return to zero and not grow HBM / node usage
     before = numastat_self()
     free_before = torch.cuda.mem_get_info(dev)[0]
@@ -91,8 +108,7 @@ def main():
         for bid in (0, 1):
             gran = torch.ops._C.placed_granularity(bid, dev, cpu_node)
             ranges = align_runs(expert_runs(on_gpu, 3 << 20), gran, "gpu-up")
-            b = torch.ops._C.placed_alloc(ranges[-1].end, dev, [r.end for r in ranges],
-                                          [int(r.on_gpu) for r in ranges], bid, cpu_node, gpu_node)
+            b = alloc_placed_tensor(ranges, dev, bid, cpu_node, gpu_node)
             b.view(-1)[::4096].fill_(1)
             del b
     torch.cuda.synchronize()
@@ -103,7 +119,8 @@ def main():
     print("numastat before:", before, "\nnumastat after:", numastat_self())
     # errors are loud: unaligned range must be rejected before any syscall
     try:
-        torch.ops._C.placed_alloc(1 << 20, dev, [12345, 1 << 20], [1, 0], 0, cpu_node, gpu_node)
+        alloc_placed_tensor([PlacedRange(0, 12345, True), PlacedRange(12345, 1 << 20, False)],
+                            dev, 0, cpu_node, gpu_node)
         check("unaligned range rejected", False)
     except RuntimeError as e:
         check("unaligned range rejected", "not aligned" in str(e), str(e).splitlines()[0][:160])

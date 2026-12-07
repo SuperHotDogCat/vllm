@@ -17,12 +17,12 @@ Public interface: `place_routed_experts`, `expert_placement_context`,
 import ctypes
 import os
 import platform
-import weakref
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
 import torch
+from torch.multiprocessing.reductions import StorageWeakRef
 
 from vllm.config import MoEOffloadConfig, VllmConfig, get_current_vllm_config
 from vllm.logger import init_logger
@@ -57,7 +57,7 @@ class _System:
 class _PlacedTensor:
     layer_id: int
     name: str
-    buffer: "weakref.ref[torch.Tensor]"
+    storage: StorageWeakRef
     data_ptr: int
     ranges: tuple[PlacedRange, ...]
     nbytes: int  # tensor bytes, without the tail padding to the granularity
@@ -67,8 +67,58 @@ class _PlacedTensor:
     boundaries_rounded: int
 
     @property
+    def alive(self) -> bool:
+        return not self.storage.expired()
+
+    @property
     def effective_gpu_bytes(self) -> int:
         return gpu_bytes(self.ranges, self.nbytes)
+
+
+class _DlpManagedTensorHead(ctypes.Structure):
+    # Only the layout up to `deleter` matters: DLTensor (48 bytes on LP64),
+    # manager_ctx, deleter.
+    _fields_ = [
+        ("dl_tensor", ctypes.c_byte * 48),
+        ("manager_ctx", ctypes.c_void_p),
+        ("deleter", ctypes.CFUNCTYPE(None, ctypes.c_void_p)),
+    ]
+
+
+_PyCapsule_New = ctypes.PYFUNCTYPE(
+    ctypes.py_object, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p
+)(("PyCapsule_New", ctypes.pythonapi))
+
+
+def alloc_placed_tensor(
+    ranges: tuple[PlacedRange, ...] | list[PlacedRange],
+    device: int,
+    backend: int,
+    cpu_node: int,
+    gpu_node: int,
+) -> torch.Tensor:
+    """uint8 CUDA tensor over `ranges` (see `_C.placed_alloc`), freed with its
+    last reference.
+
+    The op hands out a legacy DLPack handle: torch's DLPack import takes the
+    device from the descriptor, whereas `from_blob` asks the CUDA runtime,
+    which rejects pageable (mmap) memory.
+    """
+    handle = torch.ops._C.placed_alloc(
+        ranges[-1].end,
+        device,
+        [r.end for r in ranges],
+        [int(r.on_gpu) for r in ranges],
+        backend,
+        cpu_node,
+        gpu_node,
+    )
+    try:
+        capsule = _PyCapsule_New(handle, b"dltensor", None)
+    except BaseException:
+        _DlpManagedTensorHead.from_address(handle).deleter(handle)
+        raise
+    return torch.from_dlpack(capsule)
 
 
 def _node_has_memory_and_no_cpus(node: int) -> bool:
@@ -224,7 +274,8 @@ class _ExpertPlacer:
         numa_ok = self.system.gpu_node >= 0
         if memory == "numa" and not numa_ok:
             raise RuntimeError(f"--moe-offload-memory numa is unavailable: {reason}")
-        backend = "numa" if memory == "numa" or (memory == "auto" and numa_ok) else "egm"
+        use_numa = memory == "numa" or (memory == "auto" and numa_ok)
+        backend = "numa" if use_numa else "egm"
         if backend not in self._granularity:
             self._granularity[backend] = torch.ops._C.placed_granularity(
                 _BACKEND_IDS[backend], self.system.device, self.system.cpu_node
@@ -294,7 +345,7 @@ class _ExpertPlacer:
         """Place every unplaced expert parameter of `layer`; returns names."""
         layer_id = layer._vllm_placed_layer_id
         on_gpu = self.layers[layer_id][2]
-        live = {t.data_ptr for t in self.placed if t.buffer() is not None}
+        live = {t.data_ptr for t in self.placed if t.alive}
         done = []
         for name, p in self._expert_params(layer, len(on_gpu)):
             if p.untyped_storage().data_ptr() in live:
@@ -316,11 +367,9 @@ class _ExpertPlacer:
         backend, gran = self._backend()
         runs = expert_runs(on_gpu, slab)
         ranges = tuple(align_runs(runs, gran, self.cfg.moe_offload_numa_rounding))
-        buffer = torch.ops._C.placed_alloc(
-            ranges[-1].end,
+        buffer = alloc_placed_tensor(
+            ranges,
             self.system.device,
-            [r.end for r in ranges],
-            [int(r.on_gpu) for r in ranges],
             _BACKEND_IDS[backend],
             self.system.cpu_node,
             self.system.gpu_node,
@@ -332,7 +381,8 @@ class _ExpertPlacer:
         p._vllm_host_resident = not all(on_gpu)
         self.placed.append(
             _PlacedTensor(
-                layer_id, name, weakref.ref(buffer), buffer.data_ptr(), ranges,
+                layer_id, name, StorageWeakRef(buffer.untyped_storage()),
+                buffer.data_ptr(), ranges,
                 nbytes, backend, gran, sum(on_gpu) * slab,
                 sum(r.end % gran != 0 for r in runs[:-1]),
             )
@@ -347,7 +397,7 @@ class _ExpertPlacer:
         off_gpu = off_cpu = 0
         samples: list[str] = []
         for t in self.placed:
-            if t.backend != "numa" or t.buffer() is None:
+            if t.backend != "numa" or not t.alive:
                 continue
             for r in t.ranges:
                 nodes = residency.nodes(t.data_ptr + r.begin, t.data_ptr + r.end)
@@ -380,7 +430,7 @@ class _ExpertPlacer:
                 f"layers of this model (MoE layers: {sorted(self.layers)}). Layer "
                 "ids are absolute decoder block indices."
             )
-        self.placed = [t for t in self.placed if t.buffer() is not None]
+        self.placed = [t for t in self.placed if t.alive]
         off_gpu, off_cpu, samples = self.check_residency()
         logger.info(expert_placement_report())
         if off_gpu or off_cpu:
@@ -457,7 +507,7 @@ def expert_placement_context(module: torch.nn.Module) -> Iterator[None]:
     placed = sum(
         t.nbytes
         for t in _placer.placed
-        if t.layer_id == layer_id and t.buffer() is not None
+        if t.layer_id == layer_id and t.alive
     )
     grown = torch.accelerator.memory_allocated() - before
     if grown > max(_HIDDEN_COPY_MIN_BYTES, _HIDDEN_COPY_FRACTION * placed):
@@ -491,10 +541,12 @@ def expert_placement_report() -> str:
     for layer_id in sorted(p.layers):
         _, local_to_global, on_gpu = p.layers[layer_id]
         counts = p.counts.get(layer_id, {})
-        layer_hits = sum(counts.get(g, 0.0) for g, x in zip(local_to_global, on_gpu) if x)
+        layer_hits = sum(
+            counts.get(g, 0.0) for g, x in zip(local_to_global, on_gpu) if x
+        )
         layer_total = sum(counts.get(g, 0.0) for g in local_to_global)
         hits, total = hits + layer_hits, total + layer_total
-        tensors = [t for t in p.placed if t.layer_id == layer_id and t.buffer()]
+        tensors = [t for t in p.placed if t.layer_id == layer_id and t.alive]
         gpu = sum(t.effective_gpu_bytes for t in tensors)
         cpu = sum(t.nbytes for t in tensors) - gpu
         lines.append(
@@ -502,7 +554,7 @@ def expert_placement_report() -> str:
             f"{format_gib(gpu)} GiB GPU / {format_gib(cpu)} GiB CPU, hit rate "
             f"{layer_hits / layer_total if layer_total else float('nan'):.3f}"
         )
-    live = [t for t in p.placed if t.buffer() is not None]
+    live = [t for t in p.placed if t.alive]
     for backend in sorted({t.backend for t in live}):
         ts = [t for t in live if t.backend == backend]
         req = sum(t.requested_gpu_bytes for t in ts)
@@ -556,7 +608,7 @@ def expert_placement_snapshot(check_residency: bool = True) -> dict:
                 "boundaries_rounded": t.boundaries_rounded,
             }
             for t in p.placed
-            if t.buffer() is not None
+            if t.alive
         ],
         "gpu_node": p.system.gpu_node if p.system else None,
         "cpu_node": p.system.cpu_node if p.system else None,
