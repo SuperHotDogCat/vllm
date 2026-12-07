@@ -11,6 +11,15 @@ export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-9.0}"
 export MAX_JOBS="${MAX_JOBS:-48}" NVCC_THREADS="${NVCC_THREADS:-2}"
 export CCACHE_NOHASHDIR=true VLLM_TARGET_DEVICE=cuda
 echo "build: $(date -Is) python=$(command -v "$PY") arch=$TORCH_CUDA_ARCH_LIST jobs=$MAX_JOBS"
+# DeepGEMM (built for SM90) includes <elfutils/libdwfl.h>; ccache makes rebuilds incremental.
+if [ ! -e /usr/include/elfutils/libdwfl.h ] || ! command -v ccache >/dev/null; then
+  if [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
+    echo "installing libdw-dev ccache (apt)"
+    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libdw-dev ccache | tail -2
+  fi
+  [ -e /usr/include/elfutils/libdwfl.h ] || { echo "missing /usr/include/elfutils/libdwfl.h: install libdw-dev"; exit 1; }
+fi
+echo "ccache: $(command -v ccache || echo none)"
 "$PY" tools/use_existing_torch.py
 "$PY" -m pip install -r requirements/build/cuda.txt 2>&1 | tail -3
 start=$(date +%s)

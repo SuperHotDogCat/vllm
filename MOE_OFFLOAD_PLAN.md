@@ -153,3 +153,10 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - egm residency is not page-checked (pinned by the driver); only numa ranges go through `move_pages`.
 - The rounding option (`--moe-offload-numa-rounding`) also governs egm 2 MiB grouping.
 - CuTe-DSL → Triton auto-switch (Q2) is deferred until round 3 shows whether CuTe-DSL reads host-resident experts correctly.
+
+## Phase 5 — Verification [GH200]
+
+### Round 2 (`results/step2.txt`, `results/build.log`, 2026-12-07)
+- Build **failed after 1675 s**, outside this change: DeepGEMM's JIT extension (`tools/build_deepgemm_C.py`, built for SM90) needs `<elfutils/libdwfl.h>`, missing in the NGC container. `csrc/placed_memory.cpp` compiled without warnings (`[4/579]`).
+- Steps 2–5 did not run (script stops on build failure).
+- Fix: `build.sh` now installs `libdw-dev` + `ccache` via apt when root (DeepGEMM is kept, not skipped: it is a likely default FP8 MoE kernel on SM90, needed for the FP8 offload test).
