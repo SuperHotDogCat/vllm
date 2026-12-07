@@ -14,7 +14,9 @@ mroot="$(cd "$repo/../../.." && pwd)/master-research/moe_measurement"
 cd "$repo"
 {
   echo "date: $(date -Is) host: $(hostname) git: $(git rev-parse --short HEAD) $(git status --short | wc -l) changed files"
-  echo; echo "==== 1. build"; bash "$here/build.sh" 2>&1 | tail -4 || { echo "BUILD FAILED"; exit 1; }
+  echo; echo "==== 1. build"
+  bash "$here/build.sh" > "$here/results/build_step5.log" 2>&1 || { tail -30 "$here/results/build_step5.log"; echo "BUILD FAILED"; exit 1; }
+  tail -3 "$here/results/build_step5.log"
   echo; echo "==== 2. helper test"
   "$PY" "$here/helper_test.py" 2>&1 | grep -E "^(PASS|FAIL)|failure" | cut -c1-250
   echo; echo "==== 3. Triton access probe (numa = as placed now)"
