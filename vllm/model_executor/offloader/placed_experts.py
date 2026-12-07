@@ -267,6 +267,19 @@ class _ExpertPlacer:
             if p.dim() >= 2 and p.shape[0] == num and not p.is_meta:
                 yield name, p
 
+    @staticmethod
+    def _expert_kernel_tensors(layer: torch.nn.Module, num: int):
+        """Expert weights a kernel keeps outside `nn.Parameter`s: triton_kernels
+        `Tensor`s (`.storage.data`, e.g. the SM90 MXFP4 swizzled layout)."""
+        for name, v in vars(layer).items():
+            data = getattr(getattr(v, "storage", None), "data", None)
+            if (
+                isinstance(data, torch.Tensor)
+                and data.dim() >= 2
+                and data.shape[0] == num
+            ):
+                yield name, v.storage
+
     def _backend(self) -> tuple[str, int]:
         """The memory backend for this process and its granularity."""
         assert self.system is not None
@@ -288,7 +301,12 @@ class _ExpertPlacer:
         return backend, self._granularity[backend]
 
     def _placeable(self, p: torch.Tensor, num: int) -> bool:
-        if not (p.is_cuda and p.is_contiguous()):
+        """CUDA, dense, and each expert one block of at least a granule."""
+        from torch._prims_common import is_non_overlapping_and_dense
+
+        if not (p.is_cuda and is_non_overlapping_and_dense(p)):
+            return False
+        if p.stride(0) * num != p.numel():  # experts not the outermost layout dim
             return False
         return p.numel() // num * p.element_size() >= self._backend()[1]
 
@@ -353,15 +371,32 @@ class _ExpertPlacer:
             if not self._placeable(p, len(on_gpu)):
                 self.kept_on_gpu[(layer_id, name)] = p.numel() * p.element_size()
                 continue
-            self._place_param(layer_id, name, p, on_gpu)
+            p.data = self._place_tensor(layer_id, name, p.data, on_gpu)
+            p._vllm_expert_placed = True
+            p._vllm_host_resident = not all(on_gpu)
+            done.append(name)
+        for name, storage in self._expert_kernel_tensors(layer, len(on_gpu)):
+            t = storage.data
+            if t.untyped_storage().data_ptr() in live:
+                continue
+            if not self._placeable(t, len(on_gpu)):
+                self.kept_on_gpu[(layer_id, name)] = t.numel() * t.element_size()
+                continue
+            storage.data = self._place_tensor(layer_id, name, t, on_gpu)
+            logger.info_once(
+                "MoE offload: placing kernel-owned expert tensors (%s, layout %s) "
+                "through the triton_kernels storage hook",
+                type(storage).__module__,
+                type(getattr(storage, "layout", None)).__name__,
+            )
             done.append(name)
         return done
 
-    def _place_param(
-        self, layer_id: int, name: str, p: torch.nn.Parameter, on_gpu: list[bool]
-    ) -> None:
+    def _place_tensor(
+        self, layer_id: int, name: str, t: torch.Tensor, on_gpu: list[bool]
+    ) -> torch.Tensor:
+        """A placed copy of `t` with the same shape and strides."""
         assert self.system is not None
-        t = p.data
         slab = t.numel() // len(on_gpu) * t.element_size()
         nbytes = slab * len(on_gpu)
         backend, gran = self._backend()
@@ -374,11 +409,8 @@ class _ExpertPlacer:
             self.system.cpu_node,
             self.system.gpu_node,
         )
-        placed = buffer[:nbytes].view(t.dtype).view(t.shape)
+        placed = buffer[:nbytes].view(t.dtype).as_strided(t.shape, t.stride())
         placed.copy_(t)
-        p.data = placed
-        p._vllm_expert_placed = True
-        p._vllm_host_resident = not all(on_gpu)
         self.placed.append(
             _PlacedTensor(
                 layer_id, name, StorageWeakRef(buffer.untyped_storage()),
@@ -387,6 +419,7 @@ class _ExpertPlacer:
                 sum(r.end % gran != 0 for r in runs[:-1]),
             )
         )
+        return placed
 
     # ------------------------------------------------------------- finalize
     def check_residency(self) -> tuple[int, int, list[str]]:

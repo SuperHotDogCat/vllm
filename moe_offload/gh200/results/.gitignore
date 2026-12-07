@@ -1,3 +1,4 @@
 *.txt
 *.log
 counts/
+e2e/

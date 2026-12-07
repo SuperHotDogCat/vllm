@@ -213,3 +213,19 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
     yet back in node free counts. Now per backend: egm must not drift; numa must hold no node-1 pages.
   - compute-sanitizer "leaks" were the caching allocator's float32 copies + cuBLAS workspaces held at
     exit; the test now empties the cache and cuBLAS workspaces before exiting.
+
+### Round 2f (`results/step2.txt`, 2026-12-07, git 7419dcf5b) — PASS
+- helper_test 0 failures: exact bytes / int64 sums / float64 GEMM for bf16 and unaligned uint8 slabs on
+  numa and egm, 0 misplaced pages, lifetime follows views, numa leak loop 0 MiB node-1 pages, egm leak
+  loop 0.0 MiB drift.
+- compute-sanitizer still lists 3 GiB + 64 MiB + 128 KiB + 1 KiB "leaks" with our counters at zero;
+  step3 section 0 records their host backtraces to attribute them.
+
+## Round 3 preparation
+- Q1 hook (gpt-oss, SM90): the MXFP4 Triton backend swizzles experts into `triton_kernels` `Tensor`s
+  assigned as plain layer attributes (not Parameters), which the re-scan did not see; the hidden-copy
+  guard would have stopped the load. `place_params` now also places `<attr>.storage.data` of such
+  objects (leading dim = local experts) and logs once at INFO. The Hopper value layout keeps experts as
+  the leading batch dim, so placement is unchanged in kind.
+- Placement now accepts any dense, expert-major tensor (not only contiguous), keeping its strides.
+- `e2e_check.py` (one mode per process, engine in-process), `compare_e2e.py`, `step3_e2e.sh`.
