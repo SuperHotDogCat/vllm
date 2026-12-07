@@ -389,6 +389,17 @@ class _ExpertPlacer:
             t = storage.data
             if t.untyped_storage().data_ptr() in live:
                 continue
+            if self._backend()[0] == "egm":
+                # GH200: gpt-oss MXFP4 (triton_kernels matmul_ogs) on egm
+                # memory returned garbage or faulted even with every expert
+                # in HBM, while numa memory is exact.
+                method = type(getattr(layer, "quant_method", layer)).__name__
+                raise RuntimeError(
+                    f"MoE offload: {method} keeps "
+                    "experts in triton_kernels tensors, which are not supported "
+                    "on --moe-offload-memory egm; use numa (needs GPU memory "
+                    "exposed as a NUMA node)"
+                )
             if not self._placeable(t, len(on_gpu)):
                 self.kept_on_gpu[(layer_id, name)] = t.numel() * t.element_size()
                 continue

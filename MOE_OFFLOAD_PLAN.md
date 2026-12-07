@@ -286,3 +286,28 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   unregistered before munmap. Diagnostics in the triton_kernels hook (layout of the first tensor,
   storage size vs view size, equality of every placed copy). Round 5 reruns everything plus
   gpt-oss with all experts on GPU (placement mechanics without Grace residency).
+
+### Round 5 (`results/step5.txt`, 2026-12-07, git d85b8ac95) — numa registered
+- Build OK; helper_test 0 failures with registration (residency exact, leaks 0, HBM drift 0.0 MiB).
+  Probe on numa as now placed: Triton pointer + TMA loads PASS, BW 2844 / 358 GB/s.
+- **End-to-end on numa (default), all four formats: every check PASS.**
+
+  | model (format, kernel) | HBM at weights loaded off -> on | CPU-resident experts | KV blocks off -> on |
+  |---|---|---|---|
+  | gpt-oss-20b (MXFP4, triton_kernels) | 14.95 -> 10.71 GiB | 4.43 GiB | 176755 -> 188310 |
+  | Qwen3-30B-A3B-GPTQ-Int4 (Humming) | 17.55 -> 10.79 GiB | 6.75 GiB | 42181 -> 46754 |
+  | Qwen3-30B-A3B-Thinking-FP8 (block FP8, Triton) | 30.96 -> 17.30 GiB | 13.50 GiB | 32768 -> 42053 |
+  | Qwen3-30B-A3B-Instruct (BF16, Triton) | 58.51 -> 31.47 GiB | 27.00 GiB | 13829 -> 32264 |
+
+  Greedy 8/8 identical and ppl identical for all; placement == oracle; 0 misplaced pages.
+- gpt-oss on egm: illegal address even with all 768 pairs on GPU (numa all-on-GPU PASS) — an egm x
+  triton_kernels interaction, not Grace residency; round 4 showed it can also return garbage
+  silently. Now refused at load with a clear error (`--moe-offload-memory numa` required).
+- Swizzled Hopper MXFP4 layout as seen by the hook: w13 (32, 5760, 1440) stride (8294400, 1, 5760),
+  offset 0, storage == view bytes.
+
+## Round 6 — real counts and decode benchmark
+- `collect_counts.py` (enable_return_routed_experts, alpaca[0:512], prompt + 128 generated tokens),
+  `bench_offload.py` (alpaca[20000:...], batch-1 TPOT and batch-64 tok/s, greedy, ignore_eos, 256
+  output tokens), `step6_bench.sh`: off; real counts at GPU fraction 1.0/0.75/0.5/0.25/0.0; random
+  SYNTHETIC placement at 0.5. Models: Qwen3-30B-A3B-Instruct (BF16), gpt-oss-20b.

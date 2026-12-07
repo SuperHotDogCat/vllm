@@ -20,13 +20,7 @@ os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
 
 import torch  # noqa: E402
 
-# The NGC container ships a newer triton_kernels in site-packages whose API
-# this vLLM does not speak (gpt-oss fails with offload off too). Use the copy
-# vLLM vendors, as vLLM itself does when site-packages has none.
-if os.environ.get("E2E_SITE_TRITON_KERNELS") != "1":
-    import vllm.third_party.triton_kernels as _tk  # noqa: E402
-
-    sys.modules["triton_kernels"] = _tk
+import vllm_triton_kernels_fix  # noqa: E402,F401
 
 PROMPTS = [
     "The capital of France is",
