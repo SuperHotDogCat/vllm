@@ -7,7 +7,8 @@ set -uo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo"
 PY="${PYTHON:-python}"
-export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-9.0}"
+# The NGC container presets TORCH_CUDA_ARCH_LIST to six archs; GH200 needs only 9.0.
+export TORCH_CUDA_ARCH_LIST="${MOE_OFFLOAD_CUDA_ARCH:-9.0}"
 export MAX_JOBS="${MAX_JOBS:-48}" NVCC_THREADS="${NVCC_THREADS:-2}"
 export CCACHE_NOHASHDIR=true VLLM_TARGET_DEVICE=cuda
 echo "build: $(date -Is) python=$(command -v "$PY") arch=$TORCH_CUDA_ARCH_LIST jobs=$MAX_JOBS"
