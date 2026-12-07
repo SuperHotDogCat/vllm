@@ -81,11 +81,19 @@ else:
             print(f"  off: {a['text'][:120]!r}\n  on:  {b['text'][:120]!r}")
 
 # memory: HBM saved, KV cache gained, release on shutdown
-info("HBM in use after load", f"off {gib(off['used_after_load'])} on {gib(on['used_after_load'])} "
-     f"(saved {gib(off['used_after_load'] - on['used_after_load'])}; CPU-resident experts {gib(tot - eff)})")
-info("peak HBM in use during load", f"off {gib(off['peak_used_during_load'])} on {gib(on['peak_used_during_load'])}")
-check("peak HBM during load below offload-off peak",
-      on["peak_used_during_load"] < off["peak_used_during_load"])
+info("HBM in use when weights loaded (before KV cache)",
+     f"off {gib(off['used_at_weights_loaded'])} on {gib(on['used_at_weights_loaded'])} "
+     f"(saved {gib(off['used_at_weights_loaded'] - on['used_at_weights_loaded'])}; "
+     f"CPU-resident experts {gib(tot - eff)})")
+saved = off["used_at_weights_loaded"] - on["used_at_weights_loaded"]
+check("HBM saved >= 90% of CPU-resident expert bytes", saved >= 0.9 * (tot - eff),
+      f"saved {gib(saved)} of {gib(tot - eff)}")
+info("peak HBM until weights loaded",
+     f"off {gib(off['peak_used_until_weights_loaded'])} on {gib(on['peak_used_until_weights_loaded'])}")
+check("load-time peak HBM below offload-off peak",
+      on["peak_used_until_weights_loaded"] < off["peak_used_until_weights_loaded"])
+info("vLLM 'Model loading took' (torch allocator only, excludes placed memory)",
+     f"off: {off['vllm_model_loading_msg']} | on: {on['vllm_model_loading_msg']}")
 info("KV cache blocks", f"off {off['num_gpu_blocks']} on {on['num_gpu_blocks']}")
 info("load / generate time", f"off {off['load_s']:.0f}s/{off['generate_s']:.1f}s "
      f"on {on['load_s']:.0f}s/{on['generate_s']:.1f}s")

@@ -10,14 +10,24 @@ Offload is on when --counts is given.
 import argparse
 import gc
 import json
+import logging
 import math
 import os
+import sys
 import threading
 import time
 
 os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
 
 import torch  # noqa: E402
+
+# The NGC container ships a newer triton_kernels in site-packages whose API
+# this vLLM does not speak (gpt-oss fails with offload off too). Use the copy
+# vLLM vendors, as vLLM itself does when site-packages has none.
+if os.environ.get("E2E_SITE_TRITON_KERNELS") != "1":
+    import vllm.third_party.triton_kernels as _tk  # noqa: E402
+
+    sys.modules["triton_kernels"] = _tk
 
 PROMPTS = [
     "The capital of France is",
@@ -66,6 +76,22 @@ class PeakUsed(threading.Thread):
             time.sleep(0.05)
 
 
+class AtWeightsLoaded(logging.Handler):
+    """HBM in use (and peak so far) when vLLM logs that weights are loaded,
+    i.e. before the KV cache is allocated."""
+
+    def __init__(self, dev, sampler):
+        super().__init__()
+        self.dev, self.sampler, self.used, self.peak, self.msg = dev, sampler, None, None, None
+
+    def emit(self, record):
+        if self.used is None and "Model loading took" in record.getMessage():
+            torch.cuda.synchronize(self.dev)
+            free, total = torch.cuda.mem_get_info(self.dev)
+            self.used, self.peak = total - free, max(self.sampler.peak, total - free)
+            self.msg = record.getMessage()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
@@ -95,6 +121,8 @@ def main():
     rec = {"model": a.model, "offload": kwargs, "used_before_load": total - free0}
     sampler = PeakUsed(dev)
     sampler.start()
+    at_loaded = AtWeightsLoaded(dev, sampler)
+    logging.getLogger("vllm").addHandler(at_loaded)
     t0 = time.time()
     llm = LLM(
         model=a.model,
@@ -107,7 +135,13 @@ def main():
     sampler.stop.set()
     sampler.join()
     free1, _ = torch.cuda.mem_get_info(dev)
-    rec["peak_used_during_load"] = sampler.peak
+    rec["peak_used_during_load"] = sampler.peak  # includes the KV cache
+    rec["used_at_weights_loaded"] = at_loaded.used
+    rec["peak_used_until_weights_loaded"] = at_loaded.peak
+    rec["vllm_model_loading_msg"] = at_loaded.msg
+    import triton_kernels
+
+    rec["triton_kernels"] = triton_kernels.__file__
     rec["used_after_load"] = total - free1
     cache = llm.llm_engine.vllm_config.cache_config
     rec["num_gpu_blocks"] = cache.num_gpu_blocks
@@ -147,7 +181,9 @@ def main():
     snap = rec["snapshot_after_generate"]
     print(
         f"wrote {a.out}: load {rec['load_s']:.0f}s, peak used during load "
-        f"{rec['peak_used_during_load'] / 2**30:.1f} GiB, KV blocks "
+        f"{rec['peak_used_during_load'] / 2**30:.1f} GiB, at weights loaded "
+        f"{(rec['used_at_weights_loaded'] or 0) / 2**30:.1f} GiB (peak "
+        f"{(rec['peak_used_until_weights_loaded'] or 0) / 2**30:.1f}), KV blocks "
         f"{rec['num_gpu_blocks']}, ppl {rec['ppl']:.4f}, offload active "
         f"{snap.get('active')}"
     )

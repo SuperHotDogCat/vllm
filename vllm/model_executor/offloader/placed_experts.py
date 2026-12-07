@@ -75,6 +75,18 @@ class _PlacedTensor:
         return gpu_bytes(self.ranges, self.nbytes)
 
 
+def _is_dense(t: torch.Tensor) -> bool:
+    """Elements cover `[0, numel)` of the storage exactly once (any order)."""
+    expected = 1
+    for stride, size in sorted(
+        (st, sz) for sz, st in zip(t.shape, t.stride()) if sz != 1
+    ):
+        if stride != expected:
+            return False
+        expected *= size
+    return t.numel() > 0
+
+
 class _DlpManagedTensorHead(ctypes.Structure):
     # Only the layout up to `deleter` matters: DLTensor (48 bytes on LP64),
     # manager_ctx, deleter.
@@ -302,9 +314,7 @@ class _ExpertPlacer:
 
     def _placeable(self, p: torch.Tensor, num: int) -> bool:
         """CUDA, dense, and each expert one block of at least a granule."""
-        from torch._prims_common import is_non_overlapping_and_dense
-
-        if not (p.is_cuda and is_non_overlapping_and_dense(p)):
+        if not (p.is_cuda and _is_dense(p)):
             return False
         if p.stride(0) * num != p.numel():  # experts not the outermost layout dim
             return False

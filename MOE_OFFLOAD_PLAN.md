@@ -232,3 +232,19 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - Test models (local copies where complete): gpt-oss-20b (MXFP4), Qwen3-30B-A3B-Thinking-FP8 (block
   FP8 128x128), Qwen3-30B-A3B-Instruct (BF16); same architecture as the planned Qwen3-30B-A3B ids.
   Qwen3-30B-A3B-GPTQ-Int4 from Hugging Face if reachable.
+
+### Round 3a (`results/step3.txt`, 2026-12-07, git 746e294b0)
+- Every offload-on run failed at model construction: `torch._prims_common.is_non_overlapping_and_dense`
+  does not exist in this torch. Replaced by a local `_is_dense` (+ unit test).
+- gpt-oss-20b failed with offload **off** as well: the container's site-packages `triton_kernels`
+  (paired with NVIDIA triton 3.8.0) wins over vLLM's vendored v3.5.1 copy and its
+  `HopperMXValueLayout` API differs (`assert mx_axis in [-1, -2]`). Environment issue, not offload;
+  `e2e_check.py` registers the vendored copy as `triton_kernels` (as vLLM's own fallback does);
+  `E2E_SITE_TRITON_KERNELS=1` restores the site copy.
+- GPTQ-Int4 offload off: OK (load 173 s, ppl 7.8278, KV blocks 42158). FP8 offload off was
+  interrupted (SIGINT) while FlashInfer/TRT-LLM JIT-compiled FP8 GEMMs.
+- compute-sanitizer leak origins: torch caching allocator `cudaMalloc` (3 GiB) and `cublasCreate`
+  workspaces — none from `placed_memory.cpp`. Sanitizer now off by default in step3.
+- Memory metric: peak during `LLM()` includes the KV cache (~0.85 of HBM either way). Now recorded
+  at vLLM's "Model loading took" log line (cudaMemGetInfo + peak so far, before KV allocation); the
+  log's own number counts only the torch allocator and misses placed memory.

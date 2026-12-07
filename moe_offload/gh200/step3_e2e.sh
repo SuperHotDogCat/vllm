@@ -22,6 +22,7 @@ cd "$repo"
 {
   echo "date: $(date -Is) host: $(hostname) git: $(git rev-parse --short HEAD) $(git status --short | wc -l) changed files"
   echo "models: $MODELS"
+  if [ "${SKIP_SANITIZER:-1}" = 1 ]; then echo "(compute-sanitizer skipped; SKIP_SANITIZER=0 to run)"; else
   echo; echo "==== 0. compute-sanitizer leak origins (helper_test, full log: results/sanitizer.log)"
   if command -v compute-sanitizer >/dev/null; then
     compute-sanitizer --tool memcheck --leak-check full --show-backtrace host \
@@ -29,6 +30,10 @@ cd "$repo"
     grep -E "failure\(s\)|LEAK SUMMARY|ERROR SUMMARY" "$here/results/sanitizer.log" | tail -3
     grep -A14 "Leaked" "$here/results/sanitizer.log" | grep -E "Leaked|Host Frame" | cut -c1-200 | head -60
   else echo "compute-sanitizer not found"; fi
+  fi
+
+  echo; echo "==== 0b. unit tests"
+  "$PY" -m pytest -q tests/model_executor/offloader/test_expert_placement.py 2>&1 | tail -2
 
   for model in $MODELS; do
     tag="$(basename "$model")"

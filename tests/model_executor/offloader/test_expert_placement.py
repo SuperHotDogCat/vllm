@@ -128,3 +128,16 @@ def test_align_runs_random_invariants():
             assert all(r.end > r.begin and r.end % page == 0 for r in ranges)
             delta = gpu_bytes(ranges, len(on_gpu) * slab) - sum(on_gpu) * slab
             assert delta >= 0 if rounding == "gpu-up" else delta <= 0
+
+
+def test_dense_check_accepts_expert_major_layouts_only():
+    # placement copies a tensor into one expert-major block, keeping strides
+    import torch
+
+    from vllm.model_executor.offloader.placed_experts import _is_dense
+
+    t = torch.empty(4, 6, 8)
+    assert _is_dense(t)
+    assert _is_dense(t.mT)  # swizzled kernels hand back transposed views
+    assert not _is_dense(t[:, :3])  # strided slice leaves gaps
+    assert not _is_dense(torch.empty(6, 8).expand(4, 6, 8))  # aliases
