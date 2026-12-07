@@ -136,8 +136,19 @@ std::vector<Range> check_ranges(int64_t nbytes,
 struct NumaMapping {
   void* base = nullptr;
   size_t len = 0;
+  bool registered = false;
   ~NumaMapping() {
     if (base == nullptr) return;
+#ifndef USE_ROCM
+    if (registered) {
+      cudaError_t e = cudaHostUnregister(base);
+      if (e != cudaSuccess) {
+        std::fprintf(stderr,
+                     "[vllm placed_memory] cudaHostUnregister(%p) failed: %s\n",
+                     base, cudaGetErrorString(e));
+      }
+    }
+#endif
     if (munmap(base, len) != 0) {
       std::fprintf(stderr, "[vllm placed_memory] munmap(%p, %zu) failed: %s\n",
                    base, len, errno_str(errno).c_str());
@@ -203,6 +214,16 @@ std::shared_ptr<NumaMapping> numa_alloc(const std::vector<Range>& ranges,
       static_cast<volatile char*>(p)[off] = 0;
     }
   }
+#ifndef USE_ROCM
+  // ATS already lets kernels read the range; registering makes CUDA know the
+  // pointer, which Triton's launcher requires (cuPointerGetAttribute). Pages
+  // are populated and bound first, so pinning keeps them on their nodes;
+  // GH200 measurements showed no read-bandwidth change on either node.
+  cudaError_t e = cudaHostRegister(p, len, cudaHostRegisterPortable);
+  STD_TORCH_CHECK(e == cudaSuccess, "cudaHostRegister(", range_str(p, 0, len),
+                  ") failed: ", cudaGetErrorString(e));
+  m->registered = true;
+#endif
   return m;
 }
 

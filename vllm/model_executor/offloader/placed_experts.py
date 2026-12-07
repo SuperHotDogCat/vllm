@@ -392,13 +392,26 @@ class _ExpertPlacer:
             if not self._placeable(t, len(on_gpu)):
                 self.kept_on_gpu[(layer_id, name)] = t.numel() * t.element_size()
                 continue
-            storage.data = self._place_tensor(layer_id, name, t, on_gpu)
             logger.info_once(
                 "MoE offload: placing kernel-owned expert tensors (%s, layout %s) "
-                "through the triton_kernels storage hook",
+                "through the triton_kernels storage hook; first: %s shape %s "
+                "stride %s offset %d, storage %d bytes for a %d-byte view",
                 type(storage).__module__,
                 type(getattr(storage, "layout", None)).__name__,
+                name,
+                tuple(t.shape),
+                t.stride(),
+                t.storage_offset(),
+                t.untyped_storage().nbytes(),
+                t.numel() * t.element_size(),
             )
+            placed = self._place_tensor(layer_id, name, t, on_gpu)
+            if not torch.equal(placed, t):
+                raise RuntimeError(
+                    f"MoE offload: placed copy of {name} (layer {layer_id}) "
+                    "differs from the kernel's tensor"
+                )
+            storage.data = placed
             done.append(name)
         return done
 

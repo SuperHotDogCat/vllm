@@ -271,3 +271,18 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   memory access in the first kernels — likely TMA descriptors over ATS-only pageable memory.
 - Round 4: probe Triton pointer + TMA loads on numa / numa + cudaHostRegister(base granule) /
   numa + cudaHostRegister(all) / egm, with GPU-half and CPU-half read bandwidth; egm e2e reruns.
+
+### Round 4 (`results/step4.txt`, 2026-12-07, git 3c1ca6015)
+- Probe (64 x 4 MiB experts, GPU half first): numa as placed: Triton pointer loads FAIL (launcher's
+  `cuPointerGetAttribute`), TMA loads PASS, read BW GPU half 2818 / CPU half 362 GB/s, residency exact.
+  numa + `cudaHostRegister` of the base granule only: crashed. numa + `cudaHostRegister` of the whole
+  buffer: both PASS, BW 2835 / 359 GB/s (unchanged), residency exact. egm: both PASS, BW 2852 / 90 GB/s.
+- egm end-to-end: **FP8 (Thinking-FP8) and BF16 (Instruct) all PASS** (identical greedy 8/8, ppl equal,
+  HBM saved 7.49 / 25.49 GiB for 7.48 / 25.48 GiB CPU-resident, KV blocks 32752 -> 37859 and
+  13815 -> 31209). egm 2 MiB rounding adds ~1.5 GiB GPU over the request (1554 boundaries).
+- gpt-oss-20b on egm: placement/residency/memory PASS but **outputs garbage** (ppl 2732 vs 7.05); on numa
+  an illegal address. Not TMA (probe). No pointer caching found in vLLM's MXFP4 path or triton_kernels.
+- Decision: numa mappings are registered (`cudaHostRegisterPortable`) after bind + populate;
+  unregistered before munmap. Diagnostics in the triton_kernels hook (layout of the first tensor,
+  storage size vs view size, equality of every placed copy). Round 5 reruns everything plus
+  gpt-oss with all experts on GPU (placement mechanics without Grace residency).
