@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build this vLLM checkout from source against the container's existing torch
-# (NGC 2.14.0a0). Editable install; only SM90 is compiled.
+# (NGC 2.14.0a0; base 8f93c6486 so the pinned DeepGEMM needs no 2.14-release
+# stable ABI). Editable install; only SM90 is compiled.
 # The torch pins in requirements/ and pyproject.toml are stripped for the build
 # by tools/use_existing_torch.py and restored afterwards (git keeps them clean).
 set -uo pipefail

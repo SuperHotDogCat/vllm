@@ -137,7 +137,6 @@ Runtime re-placement, prefetch to HBM, online profiling, `uvm` backend.
 | `vllm/config/offload.py`, `vllm/config/__init__.py`, `vllm/engine/arg_utils.py` | `MoEOffloadConfig` at `offload.moe` + 7 CLI options; prefetch combination rejected |
 | `routed_experts.py` | 1 call after `create_weights` |
 | `model_loader/utils.py` | `expert_placement_context(module)` around each quant method's `process_weights_after_loading`; `finalize_expert_placement()` at the end |
-| `fused_moe.py` | `_weights_host_resident` also true for placed tensors with CPU experts |
 | `offloader/uva.py` | UVA skips placed params |
 | `tests/model_executor/offloader/test_expert_placement.py` (new) | 20 CPU tests |
 | `moe_offload/gh200/*` | build/round scripts, `helper_test.py`, `compare_with_oracle.py`, `make_synthetic_counts.py` |
@@ -160,3 +159,21 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - Build **failed after 1675 s**, outside this change: DeepGEMM's JIT extension (`tools/build_deepgemm_C.py`, built for SM90) needs `<elfutils/libdwfl.h>`, missing in the NGC container. `csrc/placed_memory.cpp` compiled without warnings (`[4/579]`).
 - Steps 2–5 did not run (script stops on build failure).
 - Fix: `build.sh` now installs `libdw-dev` + `ccache` via apt when root (DeepGEMM is kept, not skipped: it is a likely default FP8 MoE kernel on SM90, needed for the FP8 offload test).
+
+### Round 2b (second build, 2026-12-07)
+- `placed_memory.cpp` and `_C_stable_libtorch` built and linked; only DeepGEMM failed: its pinned commit
+  needs the torch **2.14.0 release** stable ABI (`TORCH_VERSION_2_14_0`, `torch::stable::permute`,
+  `bitwise_*`, `index_select`, `floor_divide`), absent from the container's NGC `2.14.0a0+nv26.08`.
+- The container also presets `TORCH_CUDA_ARCH_LIST` to six archs; `build.sh` now forces `9.0`.
+
+### Rebase onto an older vLLM (user decision)
+- Branch `moe-offload-gh200-1015` = the 8 commits cherry-picked onto `8f93c6486` (2026-10-15), whose
+  DeepGEMM pin `6ce1c5ec` uses no torch stable ABI. Branch `moe-offload-gh200` (newer base) is kept.
+- Conflicts: `arg_utils.py` (kept base field defaults), `routed_experts.py` / `model_loader/utils.py`
+  (same hook points, adjusted to the older surrounding code). The `fused_moe.py`
+  `_weights_host_resident` hunk is dropped: the older base has no host-resident Triton tuning (perf only).
+- Re-checked at this base: `replace_parameter` registers a new Parameter unless `prefer_copy`
+  (the post-processing re-scan re-places it; in-place copies land in the placed tensor);
+  `device_loading_context` only moves CPU params (placed params are CUDA tensors);
+  `create_weights`, `get_pp_indices`, `extract_layer_index`, config flags, stable op registration unchanged.
+- The SM90 unquantized MoE oracle at this base picks Triton, so the Q2 CuTe-DSL auto-switch is not needed here.
