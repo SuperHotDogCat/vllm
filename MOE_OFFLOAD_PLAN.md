@@ -333,3 +333,52 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - gpt-oss count collection failed: routed-experts capture is unsupported with the monolithic
   MXFP4 kernel; round 7 collects with `--moe-backend triton_unfused` (routing is kernel-independent).
 - gpt-oss on egm is refused with the intended error.
+
+### Round 7 (`results/step7.txt`, 2026-12-08, git 77951fe5c)
+Hit rates re-evaluated on the real calibration counts; x off = ratio to offload off (TPOT: lower is
+better; tok/s: higher is better). Benchmark prompts disjoint from calibration prompts.
+
+Qwen3-30B-A3B-Instruct (BF16, Triton fused MoE):
+
+| config | hit | TPOT b1 | x off | tok/s b64 | x off | KV blocks |
+|---|---|---|---|---|---|---|
+| off | 1 | 4.03 ms | 1.00 | 3785 | 1.00 | 18355 |
+| real 1.00 numa | 1.000 | 4.21 | 1.04 | 3227 | 0.85 | 18721 |
+| real 1.00 egm | 1.000 | 4.06 | 1.01 | 3784 | 1.00 | 18681 |
+| real 0.75 numa | 0.965 | 4.30 | 1.07 | 2782 | 0.74 | 27851 |
+| real 0.50 numa | 0.846 | 4.94 | 1.23 | 1268 | 0.34 | 36968 |
+| real 0.50 egm | 0.846 | 8.93 | 2.22 | 337 | 0.09 | 35965 |
+| random 0.50 numa | 0.490 | 8.05 | 2.00 | 987 | 0.26 | 36788 |
+| real 0.25 numa | 0.580 | 7.23 | 1.79 | 739 | 0.20 | 46098 |
+| real 0.00 numa | 0 | 12.75 | 3.16 | 516 | 0.14 | 55220 |
+
+gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 tokens):
+
+| config | hit | TPOT b1 | x off | tok/s b64 | x off | KV blocks |
+|---|---|---|---|---|---|---|
+| off | 1 | 2.98 ms | 1.00 | 8861 | 1.00 | 195085 |
+| real 1.00 | 1.000 | 2.95 | 0.99 | 8695 | 0.98 | 195435 |
+| real 0.75 | 0.952 | 2.98 | 1.00 | 7580 | 0.86 | 201049 |
+| real 0.50 | 0.825 | 3.19 | 1.07 | 4545 | 0.51 | 207796 |
+| random 0.50 | 0.529 | 4.03 | 1.35 | 3998 | 0.45 | 207725 |
+| real 0.25 | 0.553 | 3.85 | 1.29 | 3088 | 0.35 | 213287 |
+| real 0.00 | 0 | 5.46 | 1.83 | 2142 | 0.24 | 219797 |
+
+## Phase 6 — Findings
+1. Correctness: all four formats (BF16, block FP8, GPTQ-Int4/Humming, MXFP4/gpt-oss) give identical
+   greedy outputs and perplexity with half the experts in Grace memory (numa backend); placement
+   equals plan_placement.py; pages stay on their nodes; memory is released; the default launch is
+   untouched (no placed memory mapped).
+2. Count-based placement matters: at the same HBM (0.5), hit rate 0.85 / 0.83 vs 0.49 / 0.53 random;
+   batch-1 TPOT 1.63x (BF16) and 1.26x (gpt-oss) better than random; batch-64 1.28x / 1.14x.
+3. Batch-1 decode tolerates offload well: <= 7% slower down to 0.5 (gpt-oss) / 0.75 (BF16). Batched
+   decode is bandwidth-bound on the Grace half (C2C ~360 GB/s vs HBM ~2.8 TB/s) and degrades faster
+   because a batch touches many more experts per step.
+4. numa costs 15% at batch 64 with all experts in HBM (BF16; 2% gpt-oss) where egm (2 MiB VMM) costs
+   nothing: HBM pages mapped as 64 KiB system pages. egm's Grace side is 4x slower (90 vs 359 GB/s),
+   so egm loses as soon as experts are offloaded. A hybrid mapping (VMM device memory for GPU ranges,
+   system pages for CPU ranges in one VA) would combine the two — untested.
+5. egm with triton_kernels (gpt-oss MXFP4) is incorrect on GH200 and is refused at load.
+6. Environment notes: container triton_kernels must be overridden by vLLM's vendored copy (gpt-oss
+   fails without offload too); routed-experts capture needs a non-monolithic MoE kernel
+   (`--moe-backend triton_unfused` for gpt-oss) when collecting counts.
