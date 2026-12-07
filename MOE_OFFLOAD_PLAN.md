@@ -425,8 +425,8 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
   absolute numbers drift ~35% between rounds 8 and 10 at 4 layers, so the 5% at 16 layers is within
   noise. No footprint trend can be claimed.
 - Note: with MPOL_BIND|STRICT|MOVE the 9977 off-node pages should have been an allocation failure, not
-  a silent fallback; `place_params` checks residency and reports misplacement, so in vLLM this would
-  surface in the placement report — operators should check it when node 1 is under pressure.
+  a silent fallback (the probe measured it with move_pages). In vLLM, `finalize_expert_placement`
+  runs the same residency check and fails the load on any misplaced page, so this cannot go unnoticed.
 
 ## Phase 7 — Wrap-up (2026-12-08)
 - Delivered: `--moe-offload-*` options; count-based global/per-layer placement; numa (default) and egm
