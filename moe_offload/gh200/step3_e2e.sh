@@ -4,8 +4,10 @@
 # Per model: offload off vs on (half of all expert pairs on GPU, SYNTHETIC
 # counts, global policy): greedy outputs, perplexity, placement vs
 # plan_placement.py, page residency after generation, HBM / KV cache, release.
-# Models download from Hugging Face (HF_HOME / HF_TOKEN honoured); set MODELS
-# to a space-separated list (local paths work) to override.
+# Models: local copies under <home>/master-research/moe_measurement (home =
+# three levels above the repo, so the same on gh1 and the login node) where
+# present; Hugging Face ids are downloaded (HF_HOME / HF_TOKEN honoured).
+# Set MODELS to a space-separated list of paths / ids to override.
 # Output: moe_offload/gh200/results/step3.txt (+ results/e2e/*.json).
 # No rebuild: run after step2 passed on the same commit (Python-only changes
 # since then are picked up by the editable install).
@@ -13,8 +15,9 @@ set -u
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"
 out="$here/results/step3.txt"; PY="${PYTHON:-python}"
 e2e="$here/results/e2e"; mkdir -p "$e2e" "$here/results/counts"
-MODELS="${MODELS:-openai/gpt-oss-20b Qwen/Qwen3-30B-A3B-GPTQ-Int4 Qwen/Qwen3-30B-A3B-FP8 Qwen/Qwen3-30B-A3B}"
-EGM_MODEL="${EGM_MODEL:-openai/gpt-oss-20b}"  # one extra run with --moe-offload-memory egm
+mroot="$(cd "$repo/../../.." && pwd)/master-research/moe_measurement"
+MODELS="${MODELS:-$mroot/gpt-oss-20b Qwen/Qwen3-30B-A3B-GPTQ-Int4 $mroot/Qwen3-30B-A3B-Thinking-FP8 $mroot/Qwen3-30B-A3B-Instruct}"
+EGM_MODEL="${EGM_MODEL:-$mroot/gpt-oss-20b}"  # one extra run with --moe-offload-memory egm
 cd "$repo"
 {
   echo "date: $(date -Is) host: $(hostname) git: $(git rev-parse --short HEAD) $(git status --short | wc -l) changed files"
@@ -28,12 +31,16 @@ cd "$repo"
   else echo "compute-sanitizer not found"; fi
 
   for model in $MODELS; do
-    tag="$(echo "$model" | tr '/' '_')"
+    tag="$(basename "$model")"
     echo; echo "==== model $model"
-    if ! dl="$("$PY" -c "import sys; from huggingface_hub import snapshot_download as d; print('local:', d(sys.argv[1]))" "$model" 2>&1)"; then
+    if [ -d "$model" ]; then
+      [ -f "$model/config.json" ] || { echo "SKIP $model: no config.json"; continue; }
+      echo "local: $model"
+    elif ! dl="$("$PY" -c "import sys; from huggingface_hub import snapshot_download as d; print('local:', d(sys.argv[1]))" "$model" 2>&1)"; then
       echo "SKIP $model: download failed: $(echo "$dl" | tail -3)"; continue
+    else
+      echo "$dl" | tail -1
     fi
-    echo "$dl" | tail -1
     counts="$here/results/counts/${tag}_SYNTHETIC.json"
     "$PY" "$here/make_synthetic_counts.py" "$model" "$counts" || { echo "SKIP $model: counts"; continue; }
     read -r L E < <("$PY" -c "import json,sys; c=json.load(open(sys.argv[1])); print(len(c), max(len(v) for v in c.values()))" "$counts")

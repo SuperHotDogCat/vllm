@@ -229,3 +229,6 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   the leading batch dim, so placement is unchanged in kind.
 - Placement now accepts any dense, expert-major tensor (not only contiguous), keeping its strides.
 - `e2e_check.py` (one mode per process, engine in-process), `compare_e2e.py`, `step3_e2e.sh`.
+- Test models (local copies where complete): gpt-oss-20b (MXFP4), Qwen3-30B-A3B-Thinking-FP8 (block
+  FP8 128x128), Qwen3-30B-A3B-Instruct (BF16); same architecture as the planned Qwen3-30B-A3B ids.
+  Qwen3-30B-A3B-GPTQ-Int4 from Hugging Face if reachable.
