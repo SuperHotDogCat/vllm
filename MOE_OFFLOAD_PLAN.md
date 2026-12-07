@@ -311,3 +311,25 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   `bench_offload.py` (alpaca[20000:...], batch-1 TPOT and batch-64 tok/s, greedy, ignore_eos, 256
   output tokens), `step6_bench.sh`: off; real counts at GPU fraction 1.0/0.75/0.5/0.25/0.0; random
   SYNTHETIC placement at 0.5. Models: Qwen3-30B-A3B-Instruct (BF16), gpt-oss-20b.
+
+### Round 6 (`results/step6.txt`, 2026-12-08, git 2a56400bd)
+- Real counts, Qwen3-30B-A3B-Instruct: 512 alpaca prompts, 63867 tokens, 6083 of 6144 pairs seen.
+- Decode benchmark (BF16, numa, global policy; gpu_memory_utilization 0.9; alpaca[20000:20065]):
+
+  | config | hit (calib) | TPOT b1 | tok/s b64 | KV blocks |
+  |---|---|---|---|---|
+  | off | 1 | 4.03 ms | 3785 | 18355 |
+  | real 1.0 | 1.000 | 4.21 ms | 3227 | 18721 |
+  | real 0.75 | 0.965 | 4.30 ms | 2782 | 27851 |
+  | real 0.5 | 0.846 | 4.94 ms | 1268 | 36968 |
+  | real 0.25 | 0.580 | 7.23 ms | 739 | 46098 |
+  | real 0.0 | 0 | 12.75 ms | 516 | 55220 |
+  | random 0.5 (SYNTHETIC) | (n/a) | 8.05 ms | 987 | 36788 |
+
+  Count-based placement at 0.5: 1.63x lower batch-1 TPOT and 1.28x the batch-64 throughput of a
+  random placement with the same HBM. Placed-but-all-HBM (1.0) costs 4% at batch 1 and 15% at
+  batch 64 vs cudaMalloc weights: suspected page size (64 KiB system pages via ATS vs 2 MiB);
+  round 7 measures egm (2 MiB VMM) at 1.0 and 0.5.
+- gpt-oss count collection failed: routed-experts capture is unsupported with the monolithic
+  MXFP4 kernel; round 7 collects with `--moe-backend triton_unfused` (routing is kernel-independent).
+- gpt-oss on egm is refused with the intended error.

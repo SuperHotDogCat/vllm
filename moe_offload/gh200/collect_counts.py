@@ -61,14 +61,18 @@ def main():
     ap.add_argument("--offset", type=int, default=0)
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--max-model-len", type=int, default=4096)
+    ap.add_argument("--moe-backend", help="e.g. triton_unfused for gpt-oss: routed-"
+                    "experts capture needs a non-monolithic MoE kernel; routing "
+                    "itself does not depend on the expert kernel")
     a = ap.parse_args()
 
     import vllm_triton_kernels_fix  # noqa: F401  (see e2e_check.py)
     from vllm import LLM, SamplingParams
 
     prompts = load_prompts(a.prompts, a.num_prompts, a.offset)
+    extra = {"moe_backend": a.moe_backend} if a.moe_backend else {}
     llm = LLM(model=a.model, max_model_len=a.max_model_len, seed=0,
-              enable_return_routed_experts=True)
+              enable_return_routed_experts=True, **extra)
     outs = llm.generate(prompts, SamplingParams(temperature=0.0, max_tokens=a.max_tokens))
     L, moe_layers = moe_layer_ids(a.model)
     counts: dict[int, dict[int, int]] = {}
