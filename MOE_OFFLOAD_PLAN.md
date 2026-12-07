@@ -200,3 +200,16 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   (re-placement on each scan, no residency check, empty report). Now tracked with `StorageWeakRef`
   on the storage; helper_test checks that a view alone keeps the mapping alive and that freeing it
   expires the reference and returns the byte counters to zero.
+
+### Round 2e (`results/step2.txt`, 2026-12-07, git afd9fd358)
+- Build 130 s (incremental). numa: data + residency PASS for bf16 (64 KiB pages, 51 ranges, 0 misplaced
+  pages); egm bf16 PASS; lifetime-follows-views PASS for both backends; counters return to 0.
+- FAILs judged to be test defects (helper_test rewritten, no product change):
+  - uint8 "data": float32 sums / GEMM with tolerances (TF32 likely on in NGC) on values up to 120; the
+    log did not say which sub-check failed. Now exact: byte compare, int64 per-expert sums on GPU,
+    float64 GEMM, each reported.
+  - `cudaMemGetInfo` delta was read after `t.float()` temporaries (+768 MiB); now read right after copy.
+  - leak-loop HBM drift 132 MiB with counters 0 and 0 MiB of process pages on node 1: freed pages not
+    yet back in node free counts. Now per backend: egm must not drift; numa must hold no node-1 pages.
+  - compute-sanitizer "leaks" were the caching allocator's float32 copies + cuBLAS workspaces held at
+    exit; the test now empties the cache and cuBLAS workspaces before exiting.

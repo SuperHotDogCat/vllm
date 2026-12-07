@@ -37,6 +37,15 @@ def numastat_self():
         return ["numastat not found"]
 
 
+def proc_node_mib(node):
+    """MiB this process holds on NUMA `node` (numastat -p Total row), or None."""
+    for line in numastat_self():
+        if line.startswith("Total"):
+            fields = line.split()
+            return float(fields[1 + node]) if len(fields) > 1 + node else None
+    return None
+
+
 def main():
     dev = torch.accelerator.current_device_index()
     gpu_node, cpu_node, pageable, ats = torch.ops._C.placed_device_numa(dev)
@@ -57,25 +66,31 @@ def main():
                 runs = expert_runs(on_gpu, slab)
                 ranges = align_runs(runs, gran, rounding)
                 nbytes = E * slab
+                torch.cuda.empty_cache()
+                torch.cuda.synchronize()
                 free0 = torch.cuda.mem_get_info(dev)[0]
                 buf = alloc_placed_tensor(ranges, dev, bid, cpu_node, gpu_node)
                 t = buf[:nbytes].view(dtype).view(shape)
-                src = (torch.randint(0, 120, shape, dtype=torch.uint8).to(dtype)
+                src = (torch.randint(0, 120, shape, dtype=torch.uint8)
                        if dtype == torch.uint8 else torch.randn(shape, dtype=dtype))
                 t.copy_(src)  # H2D copy into the mixed range
                 torch.cuda.synchronize()
-                gpu_sum = t.float().sum(dim=(1, 2)).cpu()  # GPU kernel reads every expert
-                ok = torch.allclose(gpu_sum, src.float().sum(dim=(1, 2)), rtol=1e-3, atol=1e-2)
-                # GPU matmul on a CPU expert and a GPU expert vs CPU reference
-                x = torch.randn(4, shape[2], dtype=torch.float32)
+                hbm = (free0 - torch.cuda.mem_get_info(dev)[0]) / 2**20  # before any temporaries
+                # exact checks: bytes read back by a copy, per-expert byte sums by
+                # a GPU kernel, float64 GEMM (no TF32) on a CPU and a GPU expert
+                bytes_ok = torch.equal(t.cpu().view(torch.uint8), src.view(torch.uint8))
+                gpu_sum = buf[:nbytes].view(E, slab).to(torch.int64).sum(dim=1).cpu()
+                sum_ok = torch.equal(gpu_sum, src.view(torch.uint8).reshape(E, slab).to(torch.int64).sum(dim=1))
+                x = torch.randn(4, shape[2], dtype=torch.float64)
                 e_cpu, e_gpu = on_gpu.index(False), on_gpu.index(True)
-                mm_ok = all(torch.allclose((t[e].float() @ x.cuda().T).cpu(), src[e].float() @ x.T, rtol=1e-3, atol=1e-1)
-                            for e in (e_cpu, e_gpu))
+                mm_err = max(((t[e].double() @ x.cuda().T).cpu() - src[e].double() @ x.T).abs().max().item()
+                             for e in (e_cpu, e_gpu))
+                mm_ok = mm_err < 1e-6
                 eff, req = gpu_bytes(ranges, nbytes), sum(on_gpu) * slab
-                hbm = (free0 - torch.cuda.mem_get_info(dev)[0]) / 2**20
-                detail = (f"slab={slab} gran={gran} ranges={len(ranges)} GPU eff-req={eff - req:+d}B "
+                detail = (f"bytes={bytes_ok} sums={sum_ok} gemm_err={mm_err:.2e} "
+                          f"slab={slab} gran={gran} ranges={len(ranges)} GPU eff-req={eff - req:+d}B "
                           f"cudaMemGetInfo delta={hbm:.1f}MiB (effective GPU {eff / 2**20:.1f}MiB)")
-                check(f"{backend} {label} {rounding} data", ok and mm_ok, detail)
+                check(f"{backend} {label} {rounding} data", bytes_ok and sum_ok and mm_ok, detail)
                 if backend == "numa":
                     bad = 0
                     for r in ranges:
@@ -101,22 +116,34 @@ def main():
         freed = ref.expired() and placed_memory_stats()["numa_live" if bid == 0 else "egm_live"] == 0
         check(f"backend {bid} lifetime follows views", live_with_view and freed,
               f"live_with_view={live_with_view} freed={freed}")
-    # leak loop: repeated allocate/free must return to zero and not grow HBM / node usage
-    before = numastat_self()
-    free_before = torch.cuda.mem_get_info(dev)[0]
-    for _ in range(20):
-        for bid in (0, 1):
-            gran = torch.ops._C.placed_granularity(bid, dev, cpu_node)
-            ranges = align_runs(expert_runs(on_gpu, 3 << 20), gran, "gpu-up")
+    # leak loop, per backend. Counters must return to zero. EGM physical
+    # allocations go back to the driver, so cudaMemGetInfo must not drift. For
+    # numa, freed HBM-node pages may sit in kernel per-CPU free lists for a
+    # while (cudaMemGetInfo drift is reported only); the process must hold no
+    # HBM-node pages afterwards (numastat -p).
+    for name, bid in backends.items():
+        torch.cuda.synchronize()
+        free_before = torch.cuda.mem_get_info(dev)[0]
+        node_before = proc_node_mib(gpu_node)
+        gran = torch.ops._C.placed_granularity(bid, dev, cpu_node)
+        ranges = align_runs(expert_runs(on_gpu, 3 << 20), gran, "gpu-up")
+        for _ in range(20):
             b = alloc_placed_tensor(ranges, dev, bid, cpu_node, gpu_node)
             b.view(-1)[::4096].fill_(1)
             del b
-    torch.cuda.synchronize()
-    stats = placed_memory_stats()
-    drift = (free_before - torch.cuda.mem_get_info(dev)[0]) / 2**20
-    check("leak loop counters", stats["numa_live"] == 0 and stats["egm_live"] == 0, str(stats))
-    check("leak loop HBM drift", abs(drift) < 64, f"{drift:.1f} MiB")
-    print("numastat before:", before, "\nnumastat after:", numastat_self())
+        torch.cuda.synchronize()
+        stats = placed_memory_stats()
+        drift = (free_before - torch.cuda.mem_get_info(dev)[0]) / 2**20
+        node_after = proc_node_mib(gpu_node)
+        check(f"{name} leak loop counters", stats[f"{name}_live"] == 0, str(stats))
+        detail = (f"cudaMemGetInfo drift={drift:.1f} MiB, process pages on GPU node "
+                  f"{node_before} -> {node_after} MiB")
+        if name == "egm":
+            check("egm leak loop HBM drift", abs(drift) < 64, detail)
+        else:
+            check("numa leak loop GPU-node pages", node_after is None or node_after < 64, detail)
+    torch.cuda.empty_cache()
+    torch._C._cuda_clearCublasWorkspaces()
     # errors are loud: unaligned range must be rejected before any syscall
     try:
         alloc_placed_tensor([PlacedRange(0, 12345, True), PlacedRange(12345, 1 << 20, False)],
