@@ -544,7 +544,7 @@ def expert_placement_context(module: torch.nn.Module) -> Iterator[None]:
         logger.info_once(
             "MoE offload: re-placed %s after %s converted them to its kernel "
             "format",
-            replaced,
+            ", ".join(replaced),
             type(module.quant_method).__name__,
         )
     placed = sum(

@@ -10,7 +10,6 @@ Offload is on when --counts is given.
 import argparse
 import gc
 import json
-import logging
 import math
 import os
 import sys
@@ -76,20 +75,31 @@ class PeakUsed(threading.Thread):
             time.sleep(0.05)
 
 
-class AtWeightsLoaded(logging.Handler):
-    """HBM in use (and peak so far) when vLLM logs that weights are loaded,
-    i.e. before the KV cache is allocated."""
+class AtWeightsLoaded:
+    """HBM in use (and peak so far) right after the model runner loaded the
+    weights, before the KV cache is allocated. Wraps `load_model` of both
+    GPU model runners (vLLM re-applies its logging config, so a log handler
+    would be dropped)."""
 
     def __init__(self, dev, sampler):
-        super().__init__()
-        self.dev, self.sampler, self.used, self.peak, self.msg = dev, sampler, None, None, None
+        self.dev, self.sampler, self.used, self.peak = dev, sampler, None, None
+        import importlib
 
-    def emit(self, record):
-        if self.used is None and "Model loading took" in record.getMessage():
-            torch.cuda.synchronize(self.dev)
-            free, total = torch.cuda.mem_get_info(self.dev)
-            self.used, self.peak = total - free, max(self.sampler.peak, total - free)
-            self.msg = record.getMessage()
+        for mod in ("vllm.v1.worker.gpu.model_runner", "vllm.v1.worker.gpu_model_runner"):
+            cls = importlib.import_module(mod).GPUModelRunner
+            cls.load_model = self._wrap(cls.load_model)
+
+    def _wrap(self, load_model):
+        def wrapped(runner, *args, **kwargs):
+            out = load_model(runner, *args, **kwargs)
+            if self.used is None:
+                torch.cuda.synchronize(self.dev)
+                free, total = torch.cuda.mem_get_info(self.dev)
+                self.used = total - free
+                self.peak = max(self.sampler.peak, self.used)
+            return out
+
+        return wrapped
 
 
 def main():
@@ -122,7 +132,6 @@ def main():
     sampler = PeakUsed(dev)
     sampler.start()
     at_loaded = AtWeightsLoaded(dev, sampler)
-    logging.getLogger("vllm").addHandler(at_loaded)
     t0 = time.time()
     llm = LLM(
         model=a.model,
@@ -138,7 +147,6 @@ def main():
     rec["peak_used_during_load"] = sampler.peak  # includes the KV cache
     rec["used_at_weights_loaded"] = at_loaded.used
     rec["peak_used_until_weights_loaded"] = at_loaded.peak
-    rec["vllm_model_loading_msg"] = at_loaded.msg
     import triton_kernels
 
     rec["triton_kernels"] = triton_kernels.__file__

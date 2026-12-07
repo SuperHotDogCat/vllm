@@ -92,8 +92,6 @@ info("peak HBM until weights loaded",
      f"off {gib(off['peak_used_until_weights_loaded'])} on {gib(on['peak_used_until_weights_loaded'])}")
 check("load-time peak HBM below offload-off peak",
       on["peak_used_until_weights_loaded"] < off["peak_used_until_weights_loaded"])
-info("vLLM 'Model loading took' (torch allocator only, excludes placed memory)",
-     f"off: {off['vllm_model_loading_msg']} | on: {on['vllm_model_loading_msg']}")
 info("KV cache blocks", f"off {off['num_gpu_blocks']} on {on['num_gpu_blocks']}")
 info("load / generate time", f"off {off['load_s']:.0f}s/{off['generate_s']:.1f}s "
      f"on {on['load_s']:.0f}s/{on['generate_s']:.1f}s")

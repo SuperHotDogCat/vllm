@@ -248,3 +248,12 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
 - Memory metric: peak during `LLM()` includes the KV cache (~0.85 of HBM either way). Now recorded
   at vLLM's "Model loading took" log line (cudaMemGetInfo + peak so far, before KV allocation); the
   log's own number counts only the torch allocator and misses placed memory.
+
+### Round 3b (`results/step3.txt`, 2026-12-07, git 3fa7a17f3)
+- Unit tests 21/21. gpt-oss-20b offload off now runs with the vendored triton_kernels (ppl 7.0463).
+- gpt-oss offload on: numa backend chosen; the triton_kernels storage hook fired
+  (`HopperMXValueLayout`); then `logger.info_once` failed on a list argument (cache key must be
+  hashable). Fixed (names joined into a string).
+- HBM-at-weights-loaded metric was empty: vLLM re-applies `dictConfig` during `LLM()`, dropping the
+  added log handler. Now measured by wrapping `GPUModelRunner.load_model` (both runner classes).
+- GPTQ offload on was interrupted (KeyboardInterrupt) during Humming kernel config selection.
