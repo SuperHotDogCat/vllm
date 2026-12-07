@@ -382,3 +382,11 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
 6. Environment notes: container triton_kernels must be overridden by vLLM's vendored copy (gpt-oss
    fails without offload too); routed-experts capture needs a non-monolithic MoE kernel
    (`--moe-backend triton_unfused` for gpt-oss) when collecting counts.
+
+## Round 8 — hybrid mapping probe (user: "go ahead with the hybrid mapping probe")
+- Goal: GPU ranges as CUDA VMM device memory (2 MiB pages) and CPU ranges as Grace system pages
+  (ATS, ~360 GB/s) in one virtual range, removing numa's HBM overhead without egm's slow Grace side.
+- `probe_hybrid.py`: two constructions (CUDA reservation with MAP_FIXED system pages inside; system
+  mapping with CUDA reservations in munmap'ed holes) vs cudaMalloc / numa / egm; timed with vLLM's
+  Triton `fused_experts` (Qwen3-30B-A3B shapes, 4 layers, uniform top-8 routing, batch 1 and 64) at
+  GPU fraction 1.0 and 0.5; outputs compared with the cudaMalloc run; CPU-range page residency.
