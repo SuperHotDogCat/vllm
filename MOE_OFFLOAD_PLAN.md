@@ -400,3 +400,14 @@ gpt-oss-20b (MXFP4, triton_kernels; counts collected with triton_unfused, 72850 
 - Round 9: same timing at 48 layers (full BF16 expert footprint; e2e lost 15% at b64, gpt-oss with
   12 GiB of experts only 2%, so the cost may grow with footprint), plus `numa-thp` (bind, then
   MADV_HUGEPAGE so the kernel may use mTHP/THP folios), with the kernel's THP settings recorded.
+
+### Round 9 (`results/step9.txt`, 2026-12-08, git d8ea7a5da) — inconclusive
+- Kernel: 64 KiB pages, THP `always` (PMD = 512 MiB), **no per-size mTHP** (`hugepages-*` absent), so
+  2 MiB folios are unavailable; `numa-thp` == `numa` (0.5, 48 layers: b64 1771 vs 1768 us/layer).
+- 48 layers at 1.0: cudaMalloc failed (error not captured), numa / numa-thp SIGKILLed (OOM: ~54 GiB
+  strictly bound to the HBM node next to the probe's own cudaMalloc'd source tensors). No reference,
+  so the "DIFF" outputs carry no information.
+- 0.5 at 48 layers matches 4 layers (numa 1768, egm 6748 us/layer at b64); residency exact.
+- Conclusions so far: hybrid mapping is not constructible with the CUDA driver here; large folios are
+  unavailable on this kernel; at 4.7 GiB numa has no HBM-side overhead. The 15% e2e loss (BF16, 1.0,
+  b64) remains unexplained — either footprint-dependent translation cost or an e2e-only effect.
