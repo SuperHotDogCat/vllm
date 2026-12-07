@@ -22,6 +22,13 @@ if [ ! -e /usr/include/elfutils/libdwfl.h ] || ! command -v ccache >/dev/null; t
   [ -e /usr/include/elfutils/libdwfl.h ] || { echo "missing /usr/include/elfutils/libdwfl.h: install libdw-dev"; exit 1; }
 fi
 echo "ccache: $(command -v ccache || echo none)"
+# FetchContent keeps .deps/*-src checkouts when their pinned tags change, so a
+# branch switch would build stale dependencies; refetch when the pins changed.
+pins="$(cat CMakeLists.txt cmake/*.cmake cmake/external_projects/*.cmake 2>/dev/null | sha1sum | cut -c1-12)"
+if [ -d .deps ] && [ "$(cat .deps/.pins 2>/dev/null)" != "$pins" ]; then
+  echo "removing .deps (pins $(cat .deps/.pins 2>/dev/null || echo unknown) -> $pins)"
+  rm -rf .deps
+fi
 "$PY" tools/use_existing_torch.py
 "$PY" -m pip install -r requirements/build/cuda.txt 2>&1 | tail -3
 start=$(date +%s)
@@ -29,5 +36,6 @@ start=$(date +%s)
 rc=$?
 git checkout -- requirements pyproject.toml
 echo "pip install rc=$rc in $(( $(date +%s) - start )) s (full log: moe_offload/gh200/results/build.log)"
+[ -d .deps ] && echo "$pins" > .deps/.pins
 [ $rc -eq 0 ] || { grep -nE "error|Error" "$repo/moe_offload/gh200/results/build.log" | tail -40; exit $rc; }
 "$PY" -c 'import vllm, vllm._custom_ops, torch; print("vllm", vllm.__version__, vllm.__file__); print("ops:", [o for o in ("placed_alloc","placed_granularity","placed_memory_stats","placed_device_numa") if hasattr(torch.ops._C, o)])'

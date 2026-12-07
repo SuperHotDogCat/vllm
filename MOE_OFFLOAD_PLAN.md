@@ -177,3 +177,9 @@ Core files (`v1/worker/gpu/*`, scheduler, engine core): unchanged.
   `device_loading_context` only moves CPU params (placed params are CUDA tensors);
   `create_weights`, `get_pp_indices`, `extract_layer_index`, config flags, stable op registration unchanged.
 - The SM90 unquantized MoE oracle at this base picks Triton, so the Q2 CuTe-DSL auto-switch is not needed here.
+
+### Round 2c (first build on `moe-offload-gh200-1015`, 2026-12-07)
+- Same DeepGEMM errors: `.deps/deepgemm-src` was still at `e9ba734` from the newer branch; FetchContent
+  does not re-checkout a populated source dir when the pin changes.
+- Fix: `build.sh` hashes the CMake files holding the pins and removes `.deps` when the hash differs
+  from the one stamped after the last build.
