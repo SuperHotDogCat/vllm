@@ -274,7 +274,28 @@ global expert ids; Qwen3-30B-A3B BF16 for tests; no native build (D6' pure Pytho
 
 ## Round trips log
 - RT1 done: `step1_env_check.sh` → `results/step1.txt`
-- RT3 (pending): `bash moe_offload/gh200/step3.sh` → `results/step3.txt`
+- RT3 run 1 (2026-12-08, `results/step3.txt`): unit test 19 PASS (node detection 1/0; residency 0 misplaced for
+  bf16 3 MiB and uint8 8,294,400 B slabs; H2D, GPU→placed and placed→GPU copies exact; matmul per expert exact;
+  rebind 6 runs, 0 misplaced; place_like grown/no-op/reject; live bytes 0), then **illegal memory access in the
+  leak loop**: `t.fill_(1); del t` unmapped the range while the kernel still wrote it via ATS. Bug class:
+  release not ordered after queued GPU work; instances: the deleter (teardown) and `place_like` replacing a
+  placed weight still read by queued conversion kernels. Fix (uncommitted): the deleter queues the mapping,
+  synchronizes the device, then `munmap`s; during CUDA graph capture it defers to the next `alloc_placed`.
+  E2E skipped: `vllm._C` missing → user rebuilding (`step2_build.sh`), then rerun `step3.sh`.
+- RT2-build (2026-12-08, `results/step2_build.txt`): `pip install -e .` **failed** (`ninja: build stopped:
+  subcommand failed`, last built units were `_vllm_fa3_C` instantiations); the compiler error itself was lost
+  because the script kept only `tail -n 200`. Script bugs found: (1) output truncation; (2) smoke/e2e checks
+  imported `vllm._C`, which on CUDA does not exist — the module is `vllm._C_stable_libtorch`
+  (`setup.py:1637-1640`, `vllm/platforms/cuda.py:23`). Replaced by `step2b_build.sh`: vLLM's incremental CMake
+  workflow (persistent `cmake-build-release/`, gitignored), `-k 0`, full log + extracted errors, per-extension
+  install so a failing optional extension does not block the rest; `step3.sh` checks `_C_stable_libtorch`.
+- RT2b (2026-12-08, `results/step2b_build.txt`): pip deps OK (installed flashinfer-python 0.7.6.post1,
+  humming-kernels 0.1.20, compressed-tensors 0.20.1, …; harmless `datasets` vs huggingface-hub 2.6.0 warning).
+  Build 1006 s; **only failure: optional DeepGEMM** (`deepgemm_C`): its sources use `torch::stable` ops
+  (`bitwise_and`, `permute`, `index_select`, `TORCH_VERSION_2_14_0`) missing from the container's NGC torch
+  2.14.0a0 → no `_deep_gemm_C.so`. Not used by BF16 Qwen3-30B-A3B; FP8-block tests must avoid the DeepGEMM
+  backend. All other extensions built and installed (`_C_stable_libtorch`, `_moe_C_stable_libtorch`, FA2/FA3,
+  FlashMLA, …). Smoke: UVA view op OK, `from vllm import LLM` OK, `SMOKE_EXIT=0`. → rerun `step3.sh`.
 - RT2 done (2026-12-07): `step2_probe.sh` → `results/step2_probe.txt`, **all pass**: DLPack wrap accepted
   (`cuda:0`, bf16 (8,2048,768)); CPU→placed `copy_` exact; GPU read/write/matmul exact; 384 pages, misplaced=0;
   `cudaMemGetInfo` free dropped by exactly the 9437184 B bound to node 1 (→ KV sizing sees HBM-bound pages);
@@ -283,3 +304,153 @@ global expert ids; Qwen3-30B-A3B BF16 for tests; no native build (D6' pure Pytho
   Note: `vllm` is not importable in that python env (`No module named 'vllm'` outside the repo root; step1 showed
   the checkout has no `_C`). E2E runs need a vLLM `_C` for this commit (user's own setup, or
   `VLLM_USE_PRECOMPILED=1` editable install, which downloads it and compiles nothing).
+- RT3 run 2 (2026-12-08, `results/step3_run2.txt`): unit ALL PASS (deferred-unmap fix confirmed). e2e Qwen3-30B-A3B
+  BF16, GB=27, synthetic counts, default MoE backend (FlashInfer CuTe-DSL, reads ATS memory fine):
+  off vs on greedy texts identical, perplexity 4.926954 both, every logprob delta 0; placement equals
+  `plan_placement.py` in all 48 layers; residency verified; shifted counts rejected. KV cache 20.2 → 47.1 GiB.
+  **Found:** the whole-tensor baseline's filter `experts.w13_weight` matched nothing (real path
+  `….mlp.experts.routed_experts.w13_weight`), so it never offloaded (`*_nomatch.*`). **Bug in our code:** the MoE
+  path matched `--cpu-offload-params` against `<layer_name>.<param>`, not the module path the UVA path uses →
+  `place(module, prefix)` now matches the real path. `step3.sh`: `RUNS`, `SKIP_UNIT`, `on_w13` check.
+- RT3 run 3 (2026-12-08, `results/step3.txt`; `RUNS="on uva_whole_tensor on_w13"`): ALL PASS, unchanged `on`
+  results; `on_w13` placed `w13_weight` only (1536 of 6144 pairs on GPU, 9 GiB GPU / 27 GiB CPU).
+  Decode tok/s, same 27 GiB budget, identical perplexity in all four:
+
+  | run | bs1 | bs32 | KV tokens |
+  |---|---|---|---|
+  | off (all HBM) | 248.5 | 2476.5 | 220,160 |
+  | on (MoE offload, per expert) | 123.2 | 656.1 | 514,048 |
+  | uva_whole_tensor (layers 0..~23 experts on Grace) | 116.9 | 600.5 | 508,928 |
+  | on_w13 (w13 per expert, w2 all HBM) | 115.2 | 617.7 | 515,072 |
+
+  MoE offload is only +5 % (bs1) / +9 % (bs32) over whole-tensor here: expected, because the counts are
+  **synthetic** and unrelated to the real routing of these prompts, so the true GPU hit rate is ≈ the GPU expert
+  fraction (0.5), the same bytes per token cross C2C as with whole-tensor offload. The logged 0.8836 is the
+  synthetic file's own hit rate. Next: real counts from `--enable-return-routed-experts` on a calibration set.
+- RT4 (2026-12-08, `results/step4.txt`, `collect_counts.log`): real counts from `--enable-return-routed-experts`.
+  Routing is skewed: top 25/50/75 % of experts per layer take 66/90/98 % of docs traffic. A placement
+  calibrated on half of `docs/` transfers to the held-out half almost exactly (GPU hit rate at 50 % of experts
+  on GPU: calib 0.909, eval 0.906), but **not** to the timing prompts of `e2e_run.py` (4 short generic prompts,
+  128 tokens with ignore_eos): 0.497, i.e. no better than random — a domain mismatch. Per-layer ≈ global.
+  Decode tok/s at 27 GiB on Grace, all with identical texts and perplexity 4.926954:
+
+  | run | hit rate on timed prompts | bs1 | bs32 |
+  |---|---|---|---|
+  | off (all HBM) | 1 | 248.5 | 2476.5 |
+  | uva_whole_tensor | (0.5 of bytes) | 116.9 | 600.5 |
+  | real_global (calib counts) | 0.497 | 126.1 | 680.1 |
+  | real_perlayer (calib counts) | 0.495 | 130.5 | 676.6 |
+  | real_oracle (counts of the timed prompts) | 0.861 | 171.2 | 1129.0 |
+
+  With matching counts, per-expert placement is +46 % (bs1) / +88 % (bs32) over whole-tensor UVA at the same
+  HBM budget; with mismatched counts it degrades to whole-tensor speed, never below. The oracle is in-sample
+  (upper bound). Next: time on held-out in-domain prompts (docs eval chunks) to measure the realistic gain.
+- RT5 (2026-12-08, `results/step5.txt`): decode timed on 32 **held-out** docs chunks (odd chunks, never in
+  `counts_calib.json`; expected hit rate ≈ 0.906 from RT4), 27 GiB on Grace, perplexity identical:
+
+  | run | bs1 | bs32 |
+  |---|---|---|
+  | off (all HBM) | 241.2 | 1945.3 |
+  | uva_whole_tensor | 110.2 | 495.1 |
+  | MoE offload, calib counts, global | 196.8 | 989.4 |
+
+  **Realistic gain: +79 % (bs1) / +100 % (bs32) over whole-tensor UVA at the same HBM budget**; bs1 keeps 82 %
+  of all-HBM speed with half the expert bytes in Grace memory, while the KV cache grows 20 → 47 GiB.
+- RT6 (2026-12-08, `results/step6.txt`): quantized models, counts from the user's transformers router logs
+  (`~/master-research/moe_measurement`, mounted at `/workspace/master-research/moe_measurement`).
+  - **GPTQ-Int4** (Qwen3-30B-A3B, Humming MoE, GB=6): works. Placement = oracle, residency OK, greedy texts equal
+    in off/moe/uva. Decode bs1 off 235.4 / moe 223.1 / uva 183.2; bs32 4496 / 2599 / 1929. Perplexity differs
+    slightly in *both* offload modes (off 5.146413, moe 5.146897, uva 5.143466): suspected nondeterministic kernel,
+    checked in RT6b with a second `off` run.
+  - **FP8 block** (Qwen3-30B-A3B-Thinking-FP8, GB=13): placement OK, then the default SM90 block-FP8 MoE backend
+    (Triton; DeepGEMM is not built) fails at the first forward: `Pointer argument cannot be accessed from Triton
+    (cpu tensor?)`. Triton's launcher validates pointers with `cuPointerGetAttribute`; plain mmap memory is unknown
+    to the driver (pinned whole-tensor UVA memory is known, so `uva` works: bs1 167 / bs32 1111 vs off 267 / 3651).
+    The BF16 runs used FlashInfer CuTe-DSL, which does no such check. **Design gap in D6' (mmap allocator) for
+    Triton kernels.** Candidates (RT6b): cudaHostRegister the placed range (risk: pinning may migrate pages off a
+    ZONE_MOVABLE HBM node), a non-Triton backend, or the VMM API (cuMemCreate HOST_NUMA/device + cuMemMap, 2 MiB
+    granularity) so the driver knows the range.
+  - **MXFP4** (gpt-oss-20b): fails with offload **off** too: `triton_kernels` `hopper_value` layout assertion in
+    `_swizzle_mxfp4` during weight processing — environment / kernel-package issue, not offload.
+- RT6b (2026-12-08, `results/step6b.txt`): probe — every node has a Movable zone; Triton rejects unregistered
+  placed memory (`cuPointerGetAttribute` = CUDA_ERROR_INVALID_VALUE); after `cudaHostRegister` the driver knows
+  it, Triton reads it exactly, matmul exact, **0 of 384 pages moved by pinning**. After `cudaHostUnregister`, 31
+  pages failed the residency check, and FP8 + FlashInfer CUTLASS failed at load with one page at status -2
+  (ENOENT, not present): unpinned pages get unmapped for a while (NUMA balancing / compaction), which also means
+  GPU ATS faults on them. FlashInfer CUTLASS FP8 (off) is slower than Triton and numerically different (bs1 180
+  vs 267) → not a workaround. GPTQ `off` twice: ppl 5.146413 vs 5.149918 → Humming int4 MoE is
+  nondeterministic; RT6 GPTQ ppl differences are not offload.
+  **D12 (adopted): pin placed mappings.** `numa_memory.pin(t)` = `cudaHostRegister` of the whole mapping, called
+  by `finalize()` after the last `rebind` and before the residency check (pinned pages cannot move, so `rebind`
+  asserts unpinned); the deleter path unregisters before `munmap`. Unit test checks Triton reads and residency
+  after pinning and frees pinned mappings in the leak loop. → `step6c.sh`.
+- RT6c (2026-12-08, `results/step6c.txt`), pinned placed memory:
+  - FP8 block (Triton MoE) **now works**: off vs moe texts and perplexity identical (4.137862), placement = oracle.
+    Decode bs1 off 266.6 / moe 217.2 / whole-tensor uva 167.0; bs32 3650.6 / 1469.3 / 1110.6 (+30 % / +32 % over uva).
+  - BF16 `on` (synthetic counts) identical results; speed with pinning bs1 129.2 / bs32 692.5 vs unpinned
+    123.2 / 656.1 (+5 %). GPTQ moe bs1 228.1 / bs32 2641.8 vs unpinned 223.1 / 2599.0.
+  - The `FAIL page-residency check` lines are a script bug (the log text changed to "all pages pinned and
+    verified"); fixed in `e2e_compare.py`. The in-process check after pinning passed in all three loads.
+  - **Unit test FAIL**: on the 2nd tensor (uint8, 8 x 8.3 MB), 17 pages of GPU-placed expert 0 were on node 0
+    after `pin`. Suspected: long-term pinning migrates pages out of ZONE_MOVABLE, and the target zone may be on the
+    other node. A silent HBM→Grace move would only cost speed (the load-time check catches it at startup), but it
+    must be understood → `step6d_probe.py` (zone layout, free-page deltas and residency around pinning).
+- RT6d (2026-12-08, `results/step6d.txt`): numa_balancing = 0; node 1 (HBM, 95 GiB) is entirely ZONE_MOVABLE (190
+  blocks), node 0 Normal (+DMA). Pinning 2 GiB mappings placed all-GPU / all-CPU / mixed: **0 pages moved, no zone
+  free-page change** → `cudaHostRegister` does not migrate placed pages; the earlier suspicion is wrong. The unit
+  test (17 pages HBM→Grace after pin) and RT6b (31 after unregister) did CPU copies, D2D in/out and matmul before
+  pinning → `step6e_probe.py` checks residency after each of those steps, repeated, to find the mover.
+- RT6e (2026-12-08, `results/step6e.txt`): the mover is a **Triton read of pinned placed memory**: uint8 (8, 5760,
+  1440) tensor, 8/10 iterations, always the same 17 GPU-node pages (from byte 7667712, tail of GPU expert 0) end on
+  node 0; no other step (H2D, D2H, D2D, matmul, pin, idle) moves anything; bf16 tensor never. nvidia_uvm:
+  `uvm_ats_mode=1`, `uvm_disable_sam_migration=N`, access-counter migration default (-1) → the UVM driver migrates
+  system-allocated (mmap) pages on GPU access, ignoring mbind and the "pin". Runtime risk: hot GPU experts could
+  drift to Grace during serving with no error. → `step6f_probe.py`: cuMemAdvise preferred location per run
+  (+ accessed-by); fallback D13 = VMM allocator (cuMemCreate device / HOST_NUMA + cuMemMap).
+- RT6f (2026-12-08, `results/step6f.txt`): `VmPin` stays 0 kB around `cudaHostRegister` → on this ATS system it
+  registers, it does not pin. Moves reproduce 10/10 (27-30 pages, starting at GPU/CPU boundary pages). cuMemAdvise
+  SET_PREFERRED_LOCATION per run (device 0 for HBM runs — HOST_NUMA 1 is rejected, CUDA_ERROR_INVALID_VALUE — and
+  HOST_NUMA 0 for CPU runs), with or without SET_ACCESSED_BY, changes nothing. **Conclusion: an mmap/mbind
+  allocator cannot guarantee placement under UVM SAM migration (`uvm_disable_sam_migration=N`).**
+  **D13 (proposed): VMM allocator** — per run one `cuMemCreate` (DEVICE 0 / HOST_NUMA cpu node), mapped back to
+  back into one `cuMemAddressReserve` range, `cuMemSetAccess` RW for the device; CUDA-owned, not migrated, known to
+  Triton. Granularity replaces PAGE_SIZE in `page_aligned_runs`; location verified by allocation properties.
+  Feasibility: `step7_vmm_probe.py`.
+- RT7 probe (2026-12-08, `results/step7_vmm_probe.txt`): VMM feasible. Granularity 2 MiB for DEVICE 0 and
+  HOST_NUMA 0; cudaMemGetInfo drops by exactly the GPU runs; allocation location per run as placed, unchanged
+  after H2D/D2H/D2D, matmul and Triton reads (all exact). Its bandwidth numbers were launch-bound and its
+  "memory returned" check ignored the caching allocator (probe bugs; fixed in the unit test).
+  **D13 adopted, implemented**: `numa_memory.py` rewritten on `cuMemAddressReserve` + one `cuMemCreate` per run
+  (DEVICE / HOST_NUMA nearest CPU node) + `cuMemMap` + `cuMemSetAccess`; `Placement(device, cpu_node)` replaces
+  `NumaNodes` (no NUMA-mode driver requirement any more: GPU experts are plain device memory);
+  `granularity(placement)` replaces PAGE_SIZE in `page_aligned_runs`; `residency` reads each run's allocation
+  properties back from the driver; `rebind`/`pin` removed, `relocate(t)` returns a placed copy if an in-place
+  repack shifted experts across runs (finalize rebinds `.data`); release = unmap + release + address free, still
+  deferred past CUDA-graph capture. Unit test adds GPU-memory accounting and a read-bandwidth check (GPU experts at
+  HBM speed, CPU experts well below). → `step7.sh` (unit test, FP8/BF16/GPTQ e2e, held-out docs timing).
+- RT7 (2026-12-08, `results/step7.txt`), D13 VMM allocator: unit test ALL PASS and FP8/BF16 off-vs-on identical,
+  placement = oracle — **but rejected**: (1) GPU reads of HOST_NUMA `cuMemCreate` memory are slow: copy 89 GB/s
+  for CPU experts (HBM 1568-1601), vs ~370 GB/s through ATS for mmap memory (RT2); decode BF16 synthetic 45.3 / 180.3
+  tok/s (mmap 129.2 / 692.5), held-out docs 113.0 / 302.5 (mmap 196.8 / 989.4), FP8 100.7 / 397.8 (slower than
+  whole-tensor UVA). (2) 2 MiB granularity: experts < 2 MiB cannot be placed (FP8 `w2` 1.5 MiB stayed on GPU;
+  GPTQ: no weight placeable → startup error). VMM source kept for reference: `moe_offload/gh200/numa_memory_vmm_D13.py.txt`.
+- **D14 (adopted): mmap allocator with placement boundaries on UVM blocks.** Re-reading RT6e/f: every moved page
+  was a GPU page inside a 2 MiB block that also held CPU pages (uint8 tensor: block [6291456, 8388608) holds
+  GPU expert 0's tail and CPU expert 1's head = 31 GPU pages; observed 17-30; same at 24838144). UVM manages
+  pageable memory in 2 MiB va_blocks and consolidates a mixed block. So: `GRANULARITY = max(PAGE_SIZE, 2 MiB)` is
+  the rounding unit of `page_aligned_runs` (shared blocks go to the GPU), the mapping base is 2 MiB aligned
+  (`_mmap_aligned`), mbind/move_pages stay per page; `register` (= cudaHostRegister, needed by Triton; it pins
+  nothing on ATS) after the last `rebind`. Experts smaller than a block can still be placed (blocks mixing GPU
+  and CPU experts go to the GPU, costing budget accuracy). `e2e_run.py` now re-checks every placed page **after
+  serving** (`placed_pages_after_serving`). → `step8.sh`.
+- RT8 (2026-12-08, `results/step8.txt`), D14: **0 misplaced pages after serving** in every e2e run (FP8 442368,
+  BF16 884736, GPTQ 221184, docs 884736 pages); unit test: residency 0 after 10x Triton reads on both tensors.
+  Off-vs-on identical for FP8 (4.137862) and BF16 (4.926954); GPTQ texts identical (ppl nondeterministic, RT6b).
+  Decode bs1 / bs32: BF16 held-out docs 204.5 / 1080.8 (RT5 mmap 196.8 / 989.4; whole-tensor 110.2 / 495.1 →
+  +86 % / +118 %); BF16 synthetic 135.0 / 746.1; FP8 231.8 / 1904.1; GPTQ 233.0 / 4072.8.
+  **Cost of 2 MiB blocks**: experts < 2 MiB share blocks, mixed blocks go to the GPU → FP8 offloads 9.16 of 13 GiB
+  requested (w2 1.5 MiB), GPTQ 2.03 of 6 GiB (0.75-1.5 MiB experts); their speedups are at a smaller offload than
+  the whole-tensor baseline. Fix candidate (D15): physical expert order per layer so GPU experts are contiguous
+  (permute slots via expert_map), making the budget exact for any expert size.
+  Unit-test FAILs were test bugs: copy_ of pageable memory runs on the copy engine at ~380 GB/s whatever node
+  (now a kernel read); cudaMemGetInfo lags freed HBM-node pages (now informational).
