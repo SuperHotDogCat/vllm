@@ -56,7 +56,7 @@ def main():
         hr = re.search(r"weighted GPU hit rate ([0-9.]+)", log)
         print("hit rate logged", hr and hr.group(1), "oracle",
               exp["summary"]["weighted_gpu_hit_rate"])
-    check("all pages verified" in log, "page-residency check passed at load")
+    check("all expert memory verified" in log, "page-residency check passed at load")
     for k in ["load_seconds", "peak_gpu_used_during_load_gib", "decode_tok_per_s_bs1",
               "decode_tok_per_s_bs32", "numa_pages_after_load", "numa_pages_after_warmup"]:
         print(f"{k}: off {off.get(k)}  on {on.get(k)}")

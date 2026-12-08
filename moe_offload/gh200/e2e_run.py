@@ -33,12 +33,36 @@ def numa_pages() -> dict[str, int]:
     return nodes
 
 
+def misplaced_pages() -> dict[str, int] | None:
+    """Pages of every live placed mapping not on their run's node (in-process)."""
+    import ctypes
+    import platform
+
+    from vllm.model_executor.offloader import numa_memory as nm
+
+    if not nm._mappings:
+        return None
+    total = bad = 0
+    for base, m in nm._mappings.items():
+        expected = [m.nodes.gpu if r.on_gpu else m.nodes.cpu
+                    for r in m.runs for _ in range(r.begin, r.end, nm.PAGE_SIZE)]
+        n = len(expected)
+        pages = (ctypes.c_void_p * n)(*range(base, base + n * nm.PAGE_SIZE, nm.PAGE_SIZE))
+        status = (ctypes.c_int * n)()
+        nm._libc.syscall(nm._SYSCALLS[platform.machine()][1], 0, ctypes.c_ulong(n),
+                         pages, None, status, 0)
+        total += n
+        bad += sum(status[i] != expected[i] for i in range(n))
+    return {"pages": total, "misplaced": bad}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--passage", required=True, help="text file for perplexity")
     ap.add_argument("--engine-args", default="{}", help="JSON kwargs for LLM()")
+    ap.add_argument("--timing-prompts", help="JSON list of prompts to time decode on")
     args = ap.parse_args()
     from vllm import LLM, SamplingParams
 
@@ -75,16 +99,21 @@ def main():
     res["ppl_tokens"] = len(lps)
     res["prompt_logprobs"] = lps
     res["perplexity"] = float(torch.tensor(lps).neg().mean().exp())
+    timed = [f"{p} ({i})" for i, p in enumerate(PROMPTS * 8)]
+    if args.timing_prompts:
+        timed = json.load(open(args.timing_prompts))
+        res["timing_prompts"] = args.timing_prompts
     for bs in (1, 32):
         sp = SamplingParams(temperature=0, max_tokens=128, ignore_eos=True)
         llm.generate(PROMPTS[:1] * bs, sp)  # warm-up
         t0 = time.perf_counter()
-        o = llm.generate([f"{p} ({i})" for i, p in enumerate(PROMPTS * 8)][:bs], sp)
+        o = llm.generate(timed[:bs], sp)
         dt = time.perf_counter() - t0
         res[f"decode_tok_per_s_bs{bs}"] = round(
             sum(len(x.outputs[0].token_ids) for x in o) / dt, 1
         )
     res["numa_pages_after_warmup"] = numa_pages()
+    res["placed_pages_after_serving"] = misplaced_pages()
     json.dump(res, open(args.out, "w"), indent=1)
     print("WROTE", args.out, {k: v for k, v in res.items() if "logprobs" not in k})
 

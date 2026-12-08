@@ -1,0 +1,435 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+"""Expert-major CUDA tensors whose expert slabs live in GPU or host memory.
+
+On coherent CPU-GPU systems (e.g. GH200) the GPU reads host memory in place.
+Each run of experts is one CUDA allocation, in device memory or in host memory
+of the CPU NUMA node nearest the GPU (`cuMemCreate`), and the runs are mapped
+back to back into one virtual range (`cuMemMap`), so a fused MoE kernel reads
+hot experts from HBM and cold ones from host memory unchanged. CUDA owns the
+memory: unlike pageable memory, the driver neither migrates it nor rejects it
+in kernels that validate pointers (Triton).
+"""
+
+import ctypes
+import functools
+import itertools
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import torch
+
+from vllm.logger import init_logger
+from vllm.model_executor.offloader.moe_placement import Run, page_aligned_runs
+
+logger = init_logger(__name__)
+
+_LOC_DEVICE, _LOC_HOST_NUMA = 1, 3  # CUmemLocationType
+_ALLOCATION_PINNED, _ACCESS_READWRITE = 1, 3
+
+
+class _Location(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("id", ctypes.c_int)]
+
+
+class _AllocFlags(ctypes.Structure):
+    _fields_ = [
+        ("compressionType", ctypes.c_ubyte),
+        ("gpuDirectRDMACapable", ctypes.c_ubyte),
+        ("usage", ctypes.c_ushort),
+        ("reserved", ctypes.c_ubyte * 4),
+    ]
+
+
+class _AllocProp(ctypes.Structure):
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("requestedHandleTypes", ctypes.c_int),
+        ("location", _Location),
+        ("win32HandleMetaData", ctypes.c_void_p),
+        ("allocFlags", _AllocFlags),
+    ]
+
+
+class _AccessDesc(ctypes.Structure):
+    _fields_ = [("location", _Location), ("flags", ctypes.c_int)]
+
+
+@functools.cache
+def _cuda() -> ctypes.CDLL:
+    return ctypes.CDLL("libcuda.so.1")
+
+
+def _check(err: int, call: str) -> None:
+    if err:
+        name = ctypes.c_char_p()
+        _cuda().cuGetErrorName(err, ctypes.byref(name))
+        raise RuntimeError(f"{call} failed: {name.value and name.value.decode()}")
+
+
+@dataclass(frozen=True)
+class Placement:
+    device: int
+    """CUDA device that runs the kernels; GPU experts live in its memory."""
+    cpu_node: int
+    """CPU NUMA node nearest to the device; CPU experts live in its memory."""
+
+    def _prop(self, on_gpu: bool) -> _AllocProp:
+        prop = _AllocProp(type=_ALLOCATION_PINNED)
+        prop.location = (
+            _Location(_LOC_DEVICE, self.device)
+            if on_gpu
+            else _Location(_LOC_HOST_NUMA, self.cpu_node)
+        )
+        return prop
+
+
+def detect_placement(device: int) -> Placement:
+    """Where device `device` keeps GPU and CPU experts, or an error naming the
+    requirement the system does not meet."""
+    from vllm.platforms import current_platform
+
+    cpu = current_platform.get_device_numa_node(device)
+    if (
+        cpu is None
+        or not Path(f"/sys/devices/system/node/node{cpu}/cpulist").read_text().strip()
+    ):
+        raise RuntimeError(
+            "MoE expert offload needs the CPU NUMA node nearest to GPU "
+            f"{device}; none found."
+        )
+    return Placement(device, cpu)
+
+
+@functools.cache
+def granularity(placement: Placement) -> int:
+    """Allocation granularity: experts sharing one such unit stay together."""
+    size = ctypes.c_size_t()
+    sizes = []
+    for on_gpu in (True, False):
+        prop = placement._prop(on_gpu)
+        _check(
+            _cuda().cuMemGetAllocationGranularity(
+                ctypes.byref(size), ctypes.byref(prop), 0
+            ),
+            f"cuMemGetAllocationGranularity({'device' if on_gpu else 'host NUMA'})",
+        )
+        sizes.append(size.value)
+    return max(sizes)
+
+
+def expert_slab_bytes(t: torch.Tensor) -> int | None:
+    """Bytes per expert if `t` is expert-major and dense (expert `i` occupies
+    `[i, i + 1) * slab` from its first byte), else None."""
+    if t.dim() == 0 or t.shape[0] == 0:
+        return None
+    extent = 1 + sum((n - 1) * s for n, s in zip(t.shape, t.stride()))
+    if extent != t.numel() or t.stride(0) * t.shape[0] != t.numel():
+        return None
+    return t.stride(0) * t.element_size()
+
+
+@dataclass
+class _Mapping:
+    nbytes: int
+    on_gpu: tuple[bool, ...]
+    placement: Placement
+    runs: list[Run]
+    handles: list[int]
+
+
+# One entry per live mapping, keyed by its base address. Entries are removed by
+# the DLPack deleter, the only release path.
+_mappings: dict[int, _Mapping] = {}
+_live_bytes = 0
+
+
+def live_bytes() -> int:
+    """Bytes currently mapped by `alloc_placed`; 0 once every tensor is freed
+    (outside CUDA graph capture)."""
+    return _live_bytes
+
+
+def _unmap(base: int, nbytes: int, handles: Sequence[int]) -> None:
+    cuda = _cuda()
+    errors = [
+        cuda.cuMemUnmap(ctypes.c_uint64(base), ctypes.c_size_t(nbytes)),
+        *(cuda.cuMemRelease(ctypes.c_uint64(h)) for h in handles),
+        cuda.cuMemAddressFree(ctypes.c_uint64(base), ctypes.c_size_t(nbytes)),
+    ]
+    if any(errors):
+        logger.error("releasing placed memory at %#x: CUresults %s", base, errors)
+
+
+# ---- DLPack: a CUDA tensor over the mapping, released with it ---------------
+class _DLDevice(ctypes.Structure):
+    _fields_ = [("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32)]
+
+
+class _DLDataType(ctypes.Structure):
+    _fields_ = [
+        ("code", ctypes.c_uint8),
+        ("bits", ctypes.c_uint8),
+        ("lanes", ctypes.c_uint16),
+    ]
+
+
+class _DLTensor(ctypes.Structure):
+    _fields_ = [
+        ("data", ctypes.c_void_p),
+        ("device", _DLDevice),
+        ("ndim", ctypes.c_int32),
+        ("dtype", _DLDataType),
+        ("shape", ctypes.POINTER(ctypes.c_int64)),
+        ("strides", ctypes.POINTER(ctypes.c_int64)),
+        ("byte_offset", ctypes.c_uint64),
+    ]
+
+
+class _DLManagedTensor(ctypes.Structure):
+    pass
+
+
+_DLDeleter = ctypes.CFUNCTYPE(None, ctypes.POINTER(_DLManagedTensor))
+_DLManagedTensor._fields_ = [
+    ("dl_tensor", _DLTensor),
+    ("manager_ctx", ctypes.c_void_p),
+    ("deleter", _DLDeleter),
+]
+_KDL_CUDA, _KDL_UINT = 2, 1
+_capsules: dict[int, tuple[_DLManagedTensor, ctypes.Array, int, int]] = {}
+_capsule_ids = itertools.count(1)
+_capsule_new = ctypes.pythonapi.PyCapsule_New
+_capsule_new.restype = ctypes.py_object
+_capsule_new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+
+# Released mappings not unmapped yet: (base, device, mapping).
+_unmap_pending: list[tuple[int, int, _Mapping]] = []
+
+
+@_DLDeleter
+def _release(managed) -> None:
+    _, _, base, device = _capsules.pop(managed.contents.manager_ctx)
+    _unmap_pending.append((base, device, _mappings.pop(base)))
+    # Synchronizing is illegal while a CUDA graph is being captured: unmap at
+    # the next allocation instead.
+    if not torch.cuda.is_current_stream_capturing():
+        _unmap_released()
+
+
+def _unmap_released() -> None:
+    global _live_bytes
+    # Kernels still queued may use a released mapping: wait for them first.
+    for device in {device for _, device, _ in _unmap_pending}:
+        torch.accelerator.synchronize(device)
+    while _unmap_pending:
+        base, _, mapping = _unmap_pending.pop()
+        _unmap(base, mapping.nbytes, mapping.handles)
+        _live_bytes -= mapping.nbytes
+
+
+def _cuda_bytes(base: int, nbytes: int, device: int) -> torch.Tensor:
+    shape = (ctypes.c_int64 * 1)(nbytes)
+    managed = _DLManagedTensor()
+    managed.dl_tensor = _DLTensor(
+        base, _DLDevice(_KDL_CUDA, device), 1, _DLDataType(_KDL_UINT, 8, 1), shape
+    )
+    key = next(_capsule_ids)
+    managed.manager_ctx = key
+    managed.deleter = _release
+    _capsules[key] = (managed, shape, base, device)
+    return torch.utils.dlpack.from_dlpack(
+        _capsule_new(ctypes.addressof(managed), b"dltensor", None)
+    )
+
+
+def _map(runs: Sequence[Run], placement: Placement) -> tuple[int, list[int]]:
+    """Reserve a range and back each run with its own allocation."""
+    cuda, nbytes = _cuda(), runs[-1].end
+    base, handles = ctypes.c_uint64(), []
+    _check(
+        cuda.cuMemAddressReserve(
+            ctypes.byref(base),
+            ctypes.c_size_t(nbytes),
+            ctypes.c_size_t(granularity(placement)),
+            ctypes.c_uint64(0),
+            ctypes.c_uint64(0),
+        ),
+        f"cuMemAddressReserve({nbytes})",
+    )
+    try:
+        for run in runs:
+            size = ctypes.c_size_t(run.end - run.begin)
+            handle, prop = ctypes.c_uint64(), placement._prop(run.on_gpu)
+            where = "GPU" if run.on_gpu else f"NUMA node {placement.cpu_node}"
+            _check(
+                cuda.cuMemCreate(
+                    ctypes.byref(handle), size, ctypes.byref(prop), ctypes.c_uint64(0)
+                ),
+                f"cuMemCreate({size.value} B in {where} memory)",
+            )
+            handles.append(handle.value)
+            _check(
+                cuda.cuMemMap(
+                    ctypes.c_uint64(base.value + run.begin),
+                    size,
+                    ctypes.c_size_t(0),
+                    handle,
+                    ctypes.c_uint64(0),
+                ),
+                "cuMemMap",
+            )
+        access = _AccessDesc(
+            _Location(_LOC_DEVICE, placement.device), _ACCESS_READWRITE
+        )
+        _check(
+            cuda.cuMemSetAccess(
+                base, ctypes.c_size_t(nbytes), ctypes.byref(access), ctypes.c_size_t(1)
+            ),
+            "cuMemSetAccess",
+        )
+    except BaseException:
+        _unmap(base.value, nbytes, handles)
+        raise
+    return base.value, handles
+
+
+def alloc_placed(
+    shape: Sequence[int],
+    stride: Sequence[int],
+    dtype: torch.dtype,
+    on_gpu: Sequence[bool],
+    placement: Placement,
+) -> torch.Tensor:
+    """A zero-filled expert-major CUDA tensor whose expert `i` lives in GPU
+    memory if `on_gpu[i]`, else in host memory (see `page_aligned_runs` for
+    experts sharing a granule). Freed with its last reference."""
+    global _live_bytes
+    if _unmap_pending and not torch.cuda.is_current_stream_capturing():
+        _unmap_released()
+    probe = torch.empty_strided(shape, stride, dtype=dtype, device="meta")
+    slab = expert_slab_bytes(probe)
+    if slab is None or len(on_gpu) != shape[0]:
+        raise ValueError(
+            f"shape {tuple(shape)} stride {tuple(stride)} is not expert-major "
+            f"with {len(on_gpu)} experts"
+        )
+    runs = page_aligned_runs(on_gpu, slab, granularity(placement))
+    base, handles = _map(runs, placement)
+    nbytes = runs[-1].end
+    _mappings[base] = _Mapping(nbytes, tuple(on_gpu), placement, runs, handles)
+    _live_bytes += nbytes
+    raw = _cuda_bytes(base, nbytes, placement.device)
+    return raw.zero_().view(dtype).as_strided(shape, stride)
+
+
+def _mapping_of(t: torch.Tensor) -> _Mapping | None:
+    return _mappings.get(t.untyped_storage().data_ptr())
+
+
+def is_placed(t: torch.Tensor) -> bool:
+    """Whether `t` lives in memory from `alloc_placed`."""
+    return _mapping_of(t) is not None
+
+
+def place_like(old: torch.Tensor, new: torch.Tensor) -> torch.Tensor:
+    """`new` itself, or, if it replaces the placed tensor `old` with other
+    storage, a copy of `new` with `old`'s expert placement."""
+    mapping = _mapping_of(old)
+    if mapping is None or new.untyped_storage().data_ptr() in _mappings:
+        return new
+    if expert_slab_bytes(new) is None or new.shape[0] != len(mapping.on_gpu):
+        raise ValueError(
+            "Post-load weight processing replaced a placed MoE expert weight "
+            f"with a tensor of shape {tuple(new.shape)}, stride {new.stride()}, "
+            f"which is not expert-major with {len(mapping.on_gpu)} experts: this "
+            "quantization method or MoE backend does not support "
+            "--cpu-offload-moe-counts."
+        )
+    placed = alloc_placed(
+        new.shape, new.stride(), new.dtype, mapping.on_gpu, mapping.placement
+    )
+    return placed.copy_(new)
+
+
+def relocate(t: torch.Tensor) -> torch.Tensor | None:
+    """None if `t`'s experts are where its mapping puts them, else a placed
+    copy (post-load processing may repack a placed tensor in place with another
+    expert slab size, shifting experts across allocations)."""
+    mapping = _mapping_of(t)
+    slab = expert_slab_bytes(t)
+    if (
+        mapping is None
+        or slab is None
+        or t.data_ptr() != t.untyped_storage().data_ptr()
+        or t.shape[0] != len(mapping.on_gpu)
+    ):
+        raise ValueError(
+            f"tensor of shape {tuple(t.shape)} stride {tuple(t.stride())} is not "
+            "an expert-major view of a placed mapping"
+        )
+    runs = page_aligned_runs(mapping.on_gpu, slab, granularity(mapping.placement))
+    if all(
+        mapping_run.on_gpu == run.on_gpu
+        for run in runs
+        for mapping_run in mapping.runs
+        if mapping_run.begin < run.end and run.begin < mapping_run.end
+    ):
+        return None
+    placed = alloc_placed(
+        t.shape, t.stride(), t.dtype, mapping.on_gpu, mapping.placement
+    )
+    return placed.copy_(t)
+
+
+@dataclass(frozen=True)
+class Residency:
+    runs: int
+    misplaced: int
+    gpu_bytes: int
+    """Bytes of `t` in GPU memory."""
+    samples: tuple[tuple[int, str, str], ...]
+    """Up to 8 misplaced `(byte offset, expected, actual)` locations."""
+
+
+def residency(t: torch.Tensor) -> Residency:
+    """Where the expert memory of placed tensor `t` is, as CUDA reports each
+    allocation backing it."""
+    mapping = _mapping_of(t)
+    slab = expert_slab_bytes(t)
+    assert mapping is not None and slab is not None
+    cuda, base = _cuda(), t.data_ptr()
+    end = t.numel() * t.element_size()
+    expected = page_aligned_runs(mapping.on_gpu, slab, granularity(mapping.placement))
+    gpu = _Location(_LOC_DEVICE, mapping.placement.device)
+    bad, gpu_bytes = [], 0
+    for run in expected:
+        handle, prop = ctypes.c_uint64(), _AllocProp()
+        for offset in (run.begin, run.end - 1):
+            _check(
+                cuda.cuMemRetainAllocationHandle(
+                    ctypes.byref(handle), ctypes.c_void_p(base + offset)
+                ),
+                "cuMemRetainAllocationHandle",
+            )
+            err = cuda.cuMemGetAllocationPropertiesFromHandle(
+                ctypes.byref(prop), handle
+            )
+            cuda.cuMemRelease(handle)
+            _check(err, "cuMemGetAllocationPropertiesFromHandle")
+            actual_gpu = (prop.location.type, prop.location.id) == (gpu.type, gpu.id)
+            if actual_gpu != run.on_gpu:
+                bad.append((offset, _where(run.on_gpu), _where(actual_gpu)))
+        if run.on_gpu:
+            gpu_bytes += max(0, min(end, run.end) - run.begin)
+    return Residency(
+        runs=len(expected),
+        misplaced=len(bad),
+        gpu_bytes=gpu_bytes,
+        samples=tuple(bad[:8]),
+    )
+
+
+def _where(on_gpu: bool) -> str:
+    return "GPU" if on_gpu else "host"
