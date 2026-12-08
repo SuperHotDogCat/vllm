@@ -14,6 +14,16 @@ import time
 
 os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")  # model in this process
 
+if os.environ.get("E2E_VENDORED_TRITON_KERNELS") == "1":
+    # The container's site-packages triton_kernels speaks a newer API than this
+    # vLLM (gpt-oss fails even without offload); use the copy vLLM vendors, as
+    # vLLM itself does when site-packages has none.
+    import sys
+
+    import vllm.third_party.triton_kernels as _tk
+
+    sys.modules["triton_kernels"] = _tk
+
 import torch  # noqa: E402
 
 PROMPTS = [

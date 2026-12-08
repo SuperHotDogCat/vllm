@@ -1,0 +1,100 @@
+2026-12-08T13:55:38+09:00
+gh1
+52a4852 [Misc] MoE offload write-up: assess vllm1 vs vllm2
+ M moe_offload/gh200/e2e_run.py
+model /workspace/master-research/moe_measurement/gpt-oss-20b, GB=5
+==== (0) choose triton_kernels ====
+container site-packages:
+    assert self.mx_axis in [-1, -2]
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+-- candidate v3.6.0
+  Created wheel for triton_kernels: filename=triton_kernels-1.0.0-py3-none-any.whl size=97403 sha256=92983fcf3b936297cf3efbebae1096848555bb8a717f4bcaff89372493e3584f
+  Stored in directory: /tmp/pip-ephem-wheel-cache-x7nw4y3v/wheels/de/3c/2f/4d9eb1b9f7bceea63d79e3173fd3c327a742826fc7e06fe677
+  triton 3.8.0 | triton_kernels /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/tk/v3.6.0/triton_kernels/__init__.py | vLLM infers 3.6
+  swizzle OK: Tensor (2, 512, 64) (32768, 1, 512)
+==> using triton_kernels v3.6.0
+==== part 1: router-log counts, generic prompts ====
+---- off: {"gpu_memory_utilization": 0.85} 
+exit=0
+(MainProcess pid=3456112) INFO 12-08 13:56:46 [model_runner.py:464] Model loading took 13.22 GiB memory and 5.565852 seconds
+(MainProcess pid=3456112) INFO 12-08 13:57:55 [kv_cache_utils.py:1218] GPU KV cache size: 1,354,918 tokens, Maximum concurrency for 4,096 tokens per request: 330.79x
+---- moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_mxfp4.json"} 
+exit=0
+(MainProcess pid=3456781) INFO 12-08 13:58:23 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 361 of 768 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 13219200 B per expert over ['w13_weight', 'w13_weight_scale', 'w2_weight', 'w2_weight_scale']
+(MainProcess pid=3456781) INFO 12-08 13:58:27 [v1/worker/gpu/model_runner.py:464] Model loading took 3.49 GiB memory and 5.807542 seconds
+(MainProcess pid=3456781) INFO 12-08 13:58:27 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 5.62 GiB in GPU memory and 4.06 GiB in CPU memory; weighted GPU hit rate 0.7535; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +1148369920 vs. requested); 0 runs re-bound after weight processing; all expert memory verified.
+(MainProcess pid=3456781) INFO 12-08 13:59:35 [v1/core/kv_cache_utils.py:1218] GPU KV cache size: 1,443,824 tokens, Maximum concurrency for 4,096 tokens per request: 352.50x
+---- uva: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_params": ["routed_experts"]} 
+exit=0
+(MainProcess pid=3457444) INFO 12-08 14:00:05 [uva.py:83] Total CPU offloaded parameters: 5.12
+(MainProcess pid=3457444) INFO 12-08 14:00:08 [model_runner.py:464] Model loading took 13.22 GiB memory and 5.287004 seconds
+(MainProcess pid=3457444) INFO 12-08 14:01:14 [kv_cache_utils.py:1218] GPU KV cache size: 1,356,950 tokens, Maximum concurrency for 4,096 tokens per request: 331.29x
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.911103 on 4.911103 (1563 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 361 == pairs - ceil(budget / expert_bytes) = 361
+PASS per-layer GPU sets logged for 24 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.7535 oracle 0.753537
+PASS page-residency check passed at load
+load_seconds: off 82.2  on 80.6
+peak_gpu_used_during_load_gib: off 78.67  on 78.65
+decode_tok_per_s_bs1: off 318.7  on 282.3
+decode_tok_per_s_bs32: off 5102.7  on 2855.6
+numa_pages_after_load: off {'0': 62395}  on {'0': 129465, '1': 93472}
+numa_pages_after_warmup: off {'0': 62452}  on {'0': 129511, '1': 93472}
+RESULT: ALL PASS
+off        ppl 4.911103 bs1   318.7 bs32  5102.7 texts equal {'moe': True, 'uva': True} placed pages after serving None
+moe        ppl 4.911103 bs1   282.3 bs32  2855.6 texts equal {'off': True, 'uva': True} placed pages after serving {'pages': 160512, 'misplaced': 0}
+uva        ppl 4.911103 bs1   317.4 bs32  5129.6 texts equal {'off': True, 'moe': True} placed pages after serving None
+
+==== part 2: docs counts (triton_unfused capture), held-out docs prompts ====
+exit=0
+(MainProcess pid=3458106) WARNING 12-08 14:01:35 [arg_utils.py:2049] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_oss_calib.json: 256 prompts, 817180 token-layer visits/layer; mean share of top 25/50/75% experts 0.533/0.792/0.943
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_oss_eval.json: 256 prompts, 807908 token-layer visits/layer; mean share of top 25/50/75% experts 0.529/0.790/0.942
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_oss_e2e.json: 32 prompts, 17792 token-layer visits/layer; mean share of top 25/50/75% experts 0.491/0.784/0.945
+GPU hit rate of the placement from counts_calib (rows: policy, GPU fraction)
+policy     frac  calib  eval   e2e    | e2e oracle (own counts)
+global     0.25  0.535  0.530  0.271  | 0.495
+global     0.50  0.796  0.793  0.553  | 0.787
+global     0.75  0.951  0.949  0.803  | 0.948
+per-layer  0.25  0.533  0.529  0.263  | 0.491
+per-layer  0.50  0.792  0.789  0.554  | 0.784
+per-layer  0.75  0.943  0.942  0.800  | 0.945
+---- docs_off: {"gpu_memory_utilization": 0.85} --timing-prompts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/prompts_eval.json
+exit=0
+(MainProcess pid=3458681) INFO 12-08 14:03:09 [model_runner.py:464] Model loading took 13.22 GiB memory and 3.777355 seconds
+(MainProcess pid=3458681) INFO 12-08 14:04:05 [kv_cache_utils.py:1218] GPU KV cache size: 1,354,918 tokens, Maximum concurrency for 4,096 tokens per request: 330.79x
+---- docs_moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_oss_calib.json"} --timing-prompts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/prompts_eval.json
+exit=0
+(MainProcess pid=3459305) INFO 12-08 14:04:34 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 361 of 768 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 13219200 B per expert over ['w13_weight', 'w13_weight_scale', 'w2_weight', 'w2_weight_scale']
+(MainProcess pid=3459305) INFO 12-08 14:04:38 [v1/worker/gpu/model_runner.py:464] Model loading took 3.49 GiB memory and 5.853895 seconds
+(MainProcess pid=3459305) INFO 12-08 14:04:39 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 5.61 GiB in GPU memory and 4.08 GiB in CPU memory; weighted GPU hit rate 0.7704; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +1129888768 vs. requested); 0 runs re-bound after weight processing; all expert memory verified.
+(MainProcess pid=3459305) INFO 12-08 14:05:46 [v1/core/kv_cache_utils.py:1218] GPU KV cache size: 1,445,856 tokens, Maximum concurrency for 4,096 tokens per request: 352.99x
+---- docs_uva: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_params": ["routed_experts"]} --timing-prompts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/prompts_eval.json
+exit=0
+(MainProcess pid=3459963) INFO 12-08 14:06:18 [uva.py:83] Total CPU offloaded parameters: 5.12
+(MainProcess pid=3459963) INFO 12-08 14:06:21 [model_runner.py:464] Model loading took 13.22 GiB memory and 5.250015 seconds
+(MainProcess pid=3459963) INFO 12-08 14:06:45 [kv_cache_utils.py:1218] GPU KV cache size: 1,356,950 tokens, Maximum concurrency for 4,096 tokens per request: 331.29x
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.911103 on 4.911103 (1563 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 361 == pairs - ceil(budget / expert_bytes) = 361
+PASS per-layer GPU sets logged for 24 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.7704 oracle 0.770387
+PASS page-residency check passed at load
+load_seconds: off 66.1  on 80.1
+peak_gpu_used_during_load_gib: off 78.73  on 78.71
+decode_tok_per_s_bs1: off 307.9  on 278.7
+decode_tok_per_s_bs32: off 1530.2  on 1220.3
+numa_pages_after_load: off {'0': 61820}  on {'0': 129786, '1': 93152}
+numa_pages_after_warmup: off {'0': 61873}  on {'0': 129830, '1': 93152}
+RESULT: ALL PASS
+docs_off   ppl 4.911103 bs1   307.9 bs32  1530.2 texts equal {'docs_moe': True, 'docs_uva': True} placed pages after serving None
+docs_moe   ppl 4.911103 bs1   278.7 bs32  1220.3 texts equal {'docs_off': True, 'docs_uva': True} placed pages after serving {'pages': 160512, 'misplaced': 0}
+docs_uva   ppl 4.911103 bs1   306.7 bs32  3441.5 texts equal {'docs_off': True, 'docs_moe': True} placed pages after serving None

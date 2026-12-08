@@ -465,3 +465,27 @@ global expert ids; Qwen3-30B-A3B BF16 for tests; no native build (D6' pure Pytho
   Not exactly equal budgets: block rounding (w2 = 3 MiB) keeps +3.05 GB more on the GPU (57.16 GiB on Grace vs
   60.01), so MoE offload's KV cache is smaller (134,050 vs 154,530 tokens). An exact comparison would set
   GB ≈ 63 for MoE offload.
+- RT10 (2026-12-08, `results/step10.txt`): **MXFP4, gpt-oss-20b** (triton_kernels `matmul_ogs`), GB=5.
+  - triton_kernels: the container's site-packages copy fails with offload off
+    (`HopperMXValueLayout` asserts `mx_axis in [-1, -2]`; this vLLM expects the (class, kwargs)
+    API). `pip install --no-deps --target tk/v3.6.0` of triton tag v3.6.0 (with the container's
+    triton 3.8.0) passes a GPU `_swizzle_mxfp4` and runs gpt-oss; vLLM infers API "3.6".
+  - **No offload code change needed.** This vLLM installs the swizzled weights and scales with
+    `store_params_in_triton` → `replace_parameter`, and the triton_kernels tensors share the
+    param storage, so `place_like` (D5) keeps the placement; swizzle is same-size and expert-major
+    (0 runs re-bound). Placed: w13/w2 weights and their scales (13,219,200 B per expert).
+  - Off vs MoE offload: greedy texts identical, ppl 4.911103 both (every logprob delta 0),
+    placement = oracle in all 24 layers, 0 of 160,512 placed pages misplaced after serving.
+    4.06 GiB on Grace of 5 requested (2 MiB blocks: scales are 0.25-0.5 MiB slabs; +1.15 GB GPU);
+    KV cache 1,354,918 → 1,443,824 tokens.
+  - Decode (router-log counts, generic prompts; hit 0.7535 on the log corpus): off 318.7 / 5102.7,
+    MoE 282.3 / 2855.6 tok/s (bs1 / bs32). Docs counts (top 50 % experts take 79 % of traffic,
+    calib → eval hit 0.793), held-out docs: bs1 off 307.9, MoE 278.7. The docs bs32 numbers
+    (off 1530.2, MoE 1220.3, uva 3441.5) are not trustworthy: off and uva are effectively the same
+    config (below) yet differ 2.2×; likely Triton JIT for new shapes inside the timed region
+    (warm-up uses short prompts), cached for later processes.
+  - **Whole-tensor UVA baseline is a no-op for MXFP4**: "Total CPU offloaded 5.12" at
+    construction, but "Model loading took 13.22 GiB" = off, Grace pages unchanged, speed = off.
+    The swizzle rebinds the UVA params to new GPU tensors and `device_loading_context` does not
+    re-offload them (the marker bug noted in Phase 3, "Pre-existing issue"). No valid UVA
+    baseline for MXFP4 at this base.

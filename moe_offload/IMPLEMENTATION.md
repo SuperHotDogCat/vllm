@@ -203,6 +203,7 @@ allocate/free loop.
 | Qwen3-30B-A3B-Thinking-FP8 block (Triton) | 13 GiB | texts identical, ppl 4.137862 = off | 0 / 442,368 |
 | Qwen3-30B-A3B-GPTQ-Int4 (Humming) | 6 GiB | texts identical; ppl varies run to run with offload off as well (Humming is nondeterministic) | 0 / 221,184 |
 | Qwen3.5-122B-A10B-FP8 (Triton; does not fit in HBM) | 60 GiB | texts and ppl 2.678066 identical to whole-tensor UVA | 0 / 1,769,472 |
+| gpt-oss-20b MXFP4 (triton_kernels `matmul_ogs`, triton_kernels v3.6.0) | 5 GiB (4.06 effective) | texts identical, ppl 4.911103 = off, every logprob delta 0 | 0 / 160,512 |
 
 ## 7. Performance (gh1, 1 × GH200 480GB, decode tok/s)
 
@@ -246,8 +247,11 @@ same `--cpu-offload-gb`.
 4. **Static placement.** No runtime re-placement, prefetch or online profiling. Counts from a different domain
    reduce the gain to whole-tensor level (§7).
 5. **Formats.**
-   - MXFP4 (gpt-oss) is untested: it fails with offload *off* in this container (`triton_kernels` `hopper_value`
-     layout assertion).
+   - MXFP4 (gpt-oss) works with no offload-specific code (RT10): this vLLM stores the swizzled weights through
+     `replace_parameter`, which `place_like` covers. It needs a `triton_kernels` matching this vLLM: the
+     container's copy fails even with offload off; triton tag v3.6.0 installed with `pip --target` works. Its
+     whole-tensor UVA baseline is a no-op (the swizzle moves the weights back to HBM), so there is no UVA
+     comparison for MXFP4.
    - Kernel paths that allocate expert weights anew after loading (non-expert-major layouts such as MoonEP)
      are rejected at load by design.
    - FP8 block needs the Triton MoE backend or another kernel that accepts registered pageable memory. DeepGEMM
@@ -284,7 +288,7 @@ Two implementations of the same goal on the same machine (gh1). vllm1 is documen
 | Placement unit (numa) | System page, 64 KiB | UVM block, 2 MiB (§5.3) |
 | Rounding | Option: `gpu-up` or `gpu-down` | Fixed: shared block → GPU |
 | Post-load repacks | Re-place any tensor whose storage is no longer placed; hidden-copy guard on `memory_allocated` growth | `place_like` in `replace_parameter` for grown results; `rebind` for same-size layout changes; "not placed after processing" is an error |
-| Kernel-owned tensors | triton_kernels storage hook (gpt-oss MXFP4 Hopper layout) | None |
+| Kernel-owned tensors | triton_kernels storage hook (gpt-oss MXFP4 Hopper layout) | None needed at this base: MXFP4 tensors share the parameter storage (`store_params_in_triton`) |
 | Triton pointer check | `cudaHostRegisterPortable` after bind + populate | `cudaHostRegister` after the last `rebind`; on ATS it pins nothing |
 | Residency check | At load (`move_pages`); e2e script after generation | At load (`move_pages`); e2e script after serving |
 | Release | DLPack deleter → `shared_ptr` owner; per-backend counters | DLPack deleter → device sync, then unmap, deferred during graph capture; `live_bytes()` |
@@ -299,7 +303,7 @@ The two benchmarks differ, so the numbers are indicative only:
 
 | | vllm1 | vllm2 |
 |---|---|---|
-| Formats verified e2e | BF16, FP8 block, GPTQ int4 (Humming), **MXFP4 gpt-oss-20b** (with vendored triton_kernels) | BF16, FP8 block, GPTQ int4 (Humming), **Qwen3.5-122B-A10B-FP8** (model larger than HBM) |
+| Formats verified e2e | BF16, FP8 block, GPTQ int4 (Humming), MXFP4 gpt-oss-20b (with vendored triton_kernels) | BF16, FP8 block, GPTQ int4 (Humming), MXFP4 gpt-oss-20b (triton_kernels v3.6.0, no MXFP4-specific hook), **Qwen3.5-122B-A10B-FP8** (model larger than HBM) |
 | BF16 Qwen3-30B-A3B, half the experts in Grace, bs1 | 4.94 ms TPOT ≈ 202 tok/s (off 4.03 ms ≈ 248) | 204.5 tok/s (off 241.2) |
 | Same, large batch | b64: 1268 tok/s (off 3785) | b32: 1080.8 tok/s (off 1945.3) |
 | All experts in HBM, mode on | 15 % slower than off at b64 for BF16 (numa); cause unexplained | Not measured (the mode needs `cpu_offload_gb > 0`) |
@@ -327,8 +331,9 @@ Both reached the same core findings independently:
 - **Footprint.** vllm1 adds a native op and its own config namespace, so it needs a full vLLM build. vllm2 is pure
   Python inside the existing UVA offloader and reuses its options, so it is easier to keep current with upstream.
   vllm1's options are richer: a GPU-side budget in experts or GiB, a rounding choice, and a backend choice.
-- **Coverage.** vllm1 covers gpt-oss MXFP4 (triton_kernels storage hook) and has a fallback backend for CDMM
-  systems. vllm2 covers a model that does not fit in HBM (Qwen3.5-122B hybrid attention + Mamba) and compares
+- **Coverage.** Both cover gpt-oss MXFP4: vllm1 with a triton_kernels storage hook, vllm2 through the generic
+  `replace_parameter` hook (this vLLM base routes the swizzled weights through it). vllm1 also has a fallback
+  backend for CDMM systems. vllm2 covers a model that does not fit in HBM (Qwen3.5-122B hybrid attention + Mamba) and compares
   against vLLM's own UVA offload, the configuration a user would otherwise run.
 - **Guards.** vllm1 detects hidden kernel copies by allocator growth. vllm2 requires every kernel weight to still
   be in placed memory after processing. Both fail loading on a misplaced page.
@@ -359,8 +364,9 @@ Where vllm1 is better:
 1. **Budget precision for small experts.** This is vllm2's largest weakness. For GPTQ int4 30B it offloads only
    2.03 of 6 GiB requested; vllm1 is exact to 64 KiB. Quantized models, where experts are small, are exactly
    where this matters.
-2. **Coverage.** vllm1 handles gpt-oss MXFP4 (its triton_kernels storage hook) and has an egm fallback for
-   non-NUMA-mode systems. That fallback is slow (about 90 GB/s), but it works.
+2. **Coverage.** vllm1 has an egm fallback for non-NUMA-mode systems. That fallback is slow (about 90 GB/s),
+   but it works. Both now run gpt-oss MXFP4; vllm1's storage hook would still matter at a vLLM base whose
+   triton_kernels tensors do not share the parameter storage.
 3. **Guards and options.** vllm1's hidden-copy guard (allocator growth during weight processing) catches a class
    of kernel that vllm2 would only catch if the kernel's weight is a parameter. vllm1 also offers a GPU-side
    budget and a rounding choice.
@@ -368,7 +374,8 @@ Where vllm1 is better:
 Recommended next steps on vllm2:
 - D15: permute each layer's physical expert order through `expert_map`, so GPU experts are contiguous. This keeps
   the 2 MiB safety and removes the precision loss: one mixed block per tensor at most.
-- Port vllm1's triton_kernels storage hook and hidden-copy guard.
+- Port vllm1's hidden-copy guard (and its triton_kernels storage hook, if a base stops routing MXFP4 weights
+  through `replace_parameter`).
 - Settle the open question by running vllm2's `step6e_probe.py` against vllm1's allocator. If vllm1's 64 KiB
   placement proves stable under sustained serving, the precision argument would favour vllm1's allocator, and
   only reason 2 would remain for vllm2.
