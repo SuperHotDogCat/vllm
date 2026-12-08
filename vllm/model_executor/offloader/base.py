@@ -169,6 +169,12 @@ def create_offloader(offload_config: "OffloadConfig") -> BaseOffloader:
             offload_params=prefetch.offload_params,
             mode="cpu",
         )
+    elif backend == "uva" and uva.cpu_offload_moe_counts is not None:
+        from vllm.model_executor.offloader.expert_placement import (
+            ExpertPlacementOffloader,
+        )
+
+        return ExpertPlacementOffloader(uva)
     elif backend == "uva":
         return UVAOffloader(
             cpu_offload_max_bytes=int(uva.cpu_offload_gb * 1024**3),

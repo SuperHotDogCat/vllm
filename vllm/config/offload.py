@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 from vllm.config.utils import CompileFactors, config, get_compile_factors
 
 OffloadBackend = Literal["auto", "uva", "prefetch"]
+MoEPlacementPolicy = Literal["global", "per-layer"]
 
 
 @config
@@ -42,6 +43,21 @@ class UVAOffloadConfig:
             - "expert" or "w2" will NOT match (must be exact segments).
     This allows distinguishing parameters like "w2_weight" and "w2_weight_scale".
     """
+
+    cpu_offload_moe_counts: str | None = None
+    """Path to MoE routing counts, JSON `{layer_id: {expert_id: count}}`, with
+    absolute decoder block indices as layer ids and global expert ids, as
+    returned by `--enable-return-routed-experts`; missing experts count as 0.
+    When set, `cpu_offload_gb` applies to routed MoE expert weights only: per
+    GPU, the least-routed experts holding at least that many GiB are read from
+    CPU memory in place and all other weights stay in GPU memory. Needs a GPU
+    whose memory the driver exposes as a NUMA node (GH200 with
+    `NVreg_CoherentGPUMemoryMode=numa`)."""
+
+    cpu_offload_moe_policy: MoEPlacementPolicy = "global"
+    """How `cpu_offload_moe_counts` picks the experts kept in GPU memory:
+    "global" keeps the most-routed (layer, expert) pairs over all layers;
+    "per-layer" keeps the same number of most-routed experts in every layer."""
 
 
 @config
@@ -111,6 +127,17 @@ class OffloadConfig:
                     f" must be >= 1 when prefetch offloading is enabled"
                     f" (offload_group_size > 0)"
                 )
+
+        if self.uva.cpu_offload_moe_counts is not None:
+            conflicts = {
+                "cpu_offload_gb must be > 0": self.uva.cpu_offload_gb <= 0,
+                "offload_backend must be auto or uva": self.offload_backend
+                == "prefetch",
+                "prefetch offloading must be off": self.prefetch.offload_group_size > 0,
+                "cpu_offload_params must be empty": bool(self.uva.cpu_offload_params),
+            }
+            if bad := [msg for msg, hit in conflicts.items() if hit]:
+                raise ValueError(f"cpu_offload_moe_counts: {'; '.join(bad)}")
 
         # Warn if both backends have non-default values
         uva_active = self.uva.cpu_offload_gb > 0

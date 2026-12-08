@@ -106,6 +106,7 @@ from vllm.config.multimodal import (
     MMTensorIPC,
 )
 from vllm.config.observability import DetailedTraceModules
+from vllm.config.offload import MoEPlacementPolicy
 from vllm.config.parallel import (
     All2AllBackend,
     DataParallelBackend,
@@ -586,6 +587,8 @@ class EngineArgs:
     offload_backend: str = OffloadConfig.offload_backend
     cpu_offload_gb: float = UVAOffloadConfig.cpu_offload_gb
     cpu_offload_params: set[str] = get_field(UVAOffloadConfig, "cpu_offload_params")
+    cpu_offload_moe_counts: str | None = UVAOffloadConfig.cpu_offload_moe_counts
+    cpu_offload_moe_policy: MoEPlacementPolicy = UVAOffloadConfig.cpu_offload_moe_policy
     offload_group_size: int = PrefetchOffloadConfig.offload_group_size
     offload_num_in_group: int = PrefetchOffloadConfig.offload_num_in_group
     offload_prefetch_step: int = PrefetchOffloadConfig.offload_prefetch_step
@@ -1485,6 +1488,12 @@ class EngineArgs:
         offload_group.add_argument("--cpu-offload-gb", **uva_kwargs["cpu_offload_gb"])
         offload_group.add_argument(
             "--cpu-offload-params", **uva_kwargs["cpu_offload_params"]
+        )
+        offload_group.add_argument(
+            "--cpu-offload-moe-counts", **uva_kwargs["cpu_offload_moe_counts"]
+        )
+        offload_group.add_argument(
+            "--cpu-offload-moe-policy", **uva_kwargs["cpu_offload_moe_policy"]
         )
         offload_group.add_argument(
             "--offload-group-size",
@@ -2946,6 +2955,8 @@ class EngineArgs:
             uva=UVAOffloadConfig(
                 cpu_offload_gb=self.cpu_offload_gb,
                 cpu_offload_params=self.cpu_offload_params,
+                cpu_offload_moe_counts=self.cpu_offload_moe_counts,
+                cpu_offload_moe_policy=self.cpu_offload_moe_policy,
             ),
             prefetch=PrefetchOffloadConfig(
                 offload_group_size=self.offload_group_size,
