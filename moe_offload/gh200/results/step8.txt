@@ -1,0 +1,103 @@
+2026-12-08T12:52:34+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+==== unit test ====
+PASS detect_numa_nodes(0) = NumaNodes(gpu=1, cpu=0)
+torch 2.14.0a0+4fdf77b940.nv26.08 page 65536 placement granularity 2097152
+PASS torch.bfloat16 (8, 2048, 768): alloc, base aligned to 2097152
+PASS torch.bfloat16 (8, 2048, 768): GPU free memory dropped 16711680 B, GPU runs 16777216 B
+PASS torch.bfloat16 (8, 2048, 768): zero-filled
+PASS torch.bfloat16 (8, 2048, 768): residency 384 pages, misplaced 0 ()
+PASS torch.bfloat16 (8, 2048, 768): H2D copy_ (CPU -> placed) and D2H exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (GPU -> placed) exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (placed -> GPU) exact
+PASS torch.bfloat16 (8, 2048, 768): GPU matmul on every expert equals HBM copy
+PASS torch.bfloat16 (8, 2048, 768): Triton reads registered placed memory exactly (10x)
+PASS torch.bfloat16 (8, 2048, 768): residency after all accesses, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): alloc, base aligned to 2097152
+FAIL torch.uint8 (8, 5760, 1440): GPU free memory dropped 21037056 B, GPU runs 37748736 B
+PASS torch.uint8 (8, 5760, 1440): zero-filled
+PASS torch.uint8 (8, 5760, 1440): residency 1024 pages, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): H2D copy_ (CPU -> placed) and D2H exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (GPU -> placed) exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (placed -> GPU) exact
+PASS torch.uint8 (8, 5760, 1440): Triton reads registered placed memory exactly (10x)
+PASS torch.uint8 (8, 5760, 1440): residency after all accesses, misplaced 0 ()
+   copy GB/s: GPU experts min 380, CPU experts max 389, plain HBM 1602
+FAIL bandwidth: GPU experts read at HBM speed, CPU experts well below
+PASS rebind is a no-op for an unchanged layout
+PASS rebind after smaller in-place repack: 4 runs, misplaced 0
+PASS place_like grown tensor: placed, exact, misplaced 0
+PASS place_like is a no-op for unplaced old
+PASS place_like rejects a non-expert-major replacement
+PASS live bytes after frees: 0
+PASS leak loop: live bytes 0
+PASS leak loop: GPU free memory delta 0 B
+RESULT: 2 FAILED: ['torch.uint8 (8, 5760, 1440): GPU free memory dropped 21037056 B, GPU runs 37748736 B', 'bandwidth: GPU experts read at HBM speed, CPU experts well below']
+UNIT_EXIT=1
+---- fp8_moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 13, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_fp8.json"}
+exit=0
+(MainProcess pid=3448104) INFO 12-08 12:53:16 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 17.84 GiB in GPU memory and 9.16 GiB in CPU memory; weighted GPU hit rate 0.8694; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +41266708
+placed pages after serving: {'pages': 442368, 'misplaced': 0}
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.137862 on 4.137862 (1602 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3185 == pairs - ceil(budget / expert_bytes) = 3185
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8694 oracle 0.869357
+PASS page-residency check passed at load
+load_seconds: off 70.5  on 45.1
+peak_gpu_used_during_load_gib: off 79.3  on 79.51
+decode_tok_per_s_bs1: off 266.6  on 231.8
+decode_tok_per_s_bs32: off 3650.6  on 1904.1
+numa_pages_after_load: off {'0': 57476}  on {'0': 205421, '1': 292289}
+numa_pages_after_warmup: off {'0': 57749}  on {'0': 205684, '1': 292289}
+RESULT: ALL PASS
+fp8 reference: off bs1 266.6 bs32 3650.6; whole-tensor uva bs1 167.0 bs32 1110.6
+---- bf16_on: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json"}
+exit=0
+(MainProcess pid=3448683) INFO 12-08 12:54:24 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 28.52 GiB in GPU memory and 25.48 GiB in CPU memory; weighted GPU hit rate 0.8836; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +1629487
+placed pages after serving: {'pages': 884736, 'misplaced': 0}
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.926954 on 4.926954 (1602 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3072 == pairs - ceil(budget / expert_bytes) = 3072
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8836 oracle 0.883634
+PASS page-residency check passed at load
+load_seconds: off 473.8  on 56.7
+peak_gpu_used_during_load_gib: off 79.36  on 79.29
+decode_tok_per_s_bs1: off 248.5  on 135.0
+decode_tok_per_s_bs32: off 2476.5  on 746.1
+numa_pages_after_load: off {'0': 59455}  on {'0': 474045, '1': 467233}
+numa_pages_after_warmup: off {'0': 59729}  on {'0': 474376, '1': 467233}
+RESULT: ALL PASS
+bf16 reference (unpinned on): bs1 123.2 bs32 656.1
+---- gptq_moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 6, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_gptq.json"}
+exit=0
+(MainProcess pid=3449308) INFO 12-08 12:56:01 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 11.47 GiB in GPU memory and 2.03 GiB in CPU memory; weighted GPU hit rate 0.8942; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +42601021
+placed pages after serving: {'pages': 221184, 'misplaced': 0}
+PASS greedy texts identical (offload off vs on)
+perplexity off 5.146413 on 5.140547 (1602 tokens); max |dlogprob| gen 0 prompt 0.616
+FAIL perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3413 == pairs - ceil(budget / expert_bytes) = 3413
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8942 oracle 0.894205
+PASS page-residency check passed at load
+load_seconds: off 81.2  on 58.7
+peak_gpu_used_during_load_gib: off 79.31  on 79.33
+decode_tok_per_s_bs1: off 235.4  on 233.0
+decode_tok_per_s_bs32: off 4496.4  on 4072.8
+numa_pages_after_load: off {'0': 57255, '1': 1}  on {'0': 88715, '1': 187872}
+numa_pages_after_warmup: off {'0': 57527, '1': 1}  on {'0': 88991, '1': 187872}
+RESULT: 1 FAILED
+gptq reference (unpinned moe): bs1 223.1 bs32 2599.0 (perplexity is nondeterministic, RT6b)
+---- bf16 held-out docs timing, calibration counts (RT5 mmap: bs1 196.8 bs32 989.4)
+exit=0
+{'perplexity': 4.92695426940918, 'decode_tok_per_s_bs1': 204.5, 'decode_tok_per_s_bs32': 1080.8, 'placed_pages_after_serving': {'pages': 884736, 'misplaced': 0}}

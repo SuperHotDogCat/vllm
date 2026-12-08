@@ -1,0 +1,10 @@
+numa_balancing: 0
+nodes NumaNodes(gpu=1, cpu=0)
+node 0 memory blocks by current zone: {'Normal': 955, 'DMA': 4}
+node 1 memory blocks by current zone: {'Movable': 190}
+  node 0 DMA      GiB {'free': 1.81, 'present': 2.0, 'managed': 1.94}
+  node 0 Normal   GiB {'free': 422.86, 'present': 477.42, 'managed': 476.49}
+  node 1 Movable  GiB {'free': 95.0, 'present': 95.0, 'managed': 95.0}
+all GPU: misplaced before pin 0, after pin 0 of 32768 ()
+all CPU: misplaced before pin 0, after pin 0 of 32768 ()
+mixed: misplaced before pin 0, after pin 0 of 32768 ()

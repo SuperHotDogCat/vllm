@@ -1,0 +1,37 @@
+2026-12-08T03:08:28+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+==== collect routing counts ====
+exit=0
+512 doc chunks from /workspace/moeoffloadexperimenttest/vllm2/vllm/docs
+(MainProcess pid=3175708) WARNING 12-08 03:08:41 [arg_utils.py:2049] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_calib.json: 256 prompts, 1659208 token-layer visits/layer; mean share of top 25/50/75% experts 0.667/0.899/0.984
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_eval.json: 256 prompts, 1640424 token-layer visits/layer; mean share of top 25/50/75% experts 0.661/0.897/0.984
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_e2e.json: 32 prompts, 35952 token-layer visits/layer; mean share of top 25/50/75% experts 0.609/0.859/0.975
+GPU hit rate of the placement from counts_calib (rows: policy, GPU fraction)
+policy     frac  calib  eval   e2e    | e2e oracle (own counts)
+global     0.25  0.669  0.663  0.208  | 0.610
+global     0.50  0.909  0.906  0.497  | 0.861
+global     0.75  0.989  0.989  0.782  | 0.978
+per-layer  0.25  0.667  0.661  0.205  | 0.609
+per-layer  0.50  0.899  0.896  0.495  | 0.859
+per-layer  0.75  0.984  0.983  0.785  | 0.975
+---- run real_global: counts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_calib.json, policy global
+exit=0
+(MainProcess pid=3176306) INFO 12-08 03:10:30 [moe_expert_offload.py:107] MoE expert offload: global policy keeps 3072 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 9437184 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3176306) INFO 12-08 03:10:45 [moe_expert_offload.py:217] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.9086; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processin
+---- run real_perlayer: counts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_calib.json, policy per-layer
+exit=0
+(MainProcess pid=3176916) INFO 12-08 03:12:17 [moe_expert_offload.py:107] MoE expert offload: per-layer policy keeps 3072 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 9437184 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3176916) INFO 12-08 03:12:32 [moe_expert_offload.py:217] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.8991; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processin
+---- run real_oracle: counts /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_e2e.json, policy global
+exit=0
+(MainProcess pid=3177501) INFO 12-08 03:14:04 [moe_expert_offload.py:107] MoE expert offload: global policy keeps 3072 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 9437184 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3177501) INFO 12-08 03:14:20 [moe_expert_offload.py:217] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.8609; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processin
+run                      ppl     bs1    bs32  texts==off
+off                 4.926954   248.5  2476.5  True
+uva_whole_tensor    4.926954   116.9   600.5  True
+on                  4.926954   123.2   656.1  True
+real_global         4.926954   126.1   680.1  True
+real_perlayer       4.926954   130.5   676.6  True
+real_oracle         4.926954   171.2  1129.0  True

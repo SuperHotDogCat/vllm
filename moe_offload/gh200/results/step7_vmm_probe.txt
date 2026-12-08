@@ -1,0 +1,20 @@
+granularity DEVICE 0: min 2097152 recommended 2097152
+granularity HOST_NUMA 0: min 2097152 recommended 2097152
+PASS torch.bfloat16 (8, 2048, 768): cudaMemGetInfo dropped by the GPU runs (16777216 B, 6 runs)
+PASS torch.bfloat16 (8, 2048, 768): allocation location per run [(1, 0), (3, 0), (1, 0), (3, 0), (1, 0), (3, 0)]
+PASS torch.bfloat16 (8, 2048, 768): H2D copy_ in, D2H out exact
+PASS torch.bfloat16 (8, 2048, 768): D2D in and out exact
+PASS torch.bfloat16 (8, 2048, 768): matmul on every expert equals HBM copy
+PASS torch.bfloat16 (8, 2048, 768): Triton reads it exactly
+   read GB/s expert 0 (GPU run) 2, expert 1 (CPU run) 94
+PASS torch.bfloat16 (8, 2048, 768): locations unchanged
+FAIL torch.bfloat16 (8, 2048, 768): GPU memory returned
+PASS torch.uint8 (8, 5760, 1440): cudaMemGetInfo dropped by the GPU runs (37748736 B, 6 runs)
+PASS torch.uint8 (8, 5760, 1440): allocation location per run [(1, 0), (3, 0), (1, 0), (3, 0), (1, 0), (3, 0)]
+PASS torch.uint8 (8, 5760, 1440): H2D copy_ in, D2H out exact
+PASS torch.uint8 (8, 5760, 1440): D2D in and out exact
+PASS torch.uint8 (8, 5760, 1440): Triton reads it exactly
+   read GB/s expert 0 (GPU run) 5, expert 1 (CPU run) 56
+PASS torch.uint8 (8, 5760, 1440): locations unchanged
+FAIL torch.uint8 (8, 5760, 1440): GPU memory returned
+RESULT: 2 FAILED

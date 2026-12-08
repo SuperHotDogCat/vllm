@@ -1,0 +1,91 @@
+2026-12-08T02:59:10+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+ M MOE_OFFLOAD_PLAN.md
+D  moe_offload/gh200/step2_build.sh
+ M moe_offload/gh200/step3.sh
+ M vllm/model_executor/offloader/moe_expert_offload.py
+ M vllm/model_executor/offloader/numa_memory.py
+ M vllm/model_executor/offloader/uva.py
+?? moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json
+?? moe_offload/gh200/results/counts_SYNTHETIC_shifted.json
+?? moe_offload/gh200/results/e2e_off.json
+?? moe_offload/gh200/results/e2e_on.json
+?? moe_offload/gh200/results/e2e_uva_whole_tensor.json
+?? moe_offload/gh200/results/e2e_uva_whole_tensor_nomatch.json
+?? moe_offload/gh200/results/expected_placement.json
+?? moe_offload/gh200/results/passage.txt
+?? moe_offload/gh200/results/step2_build.txt
+?? moe_offload/gh200/results/step2b_build.txt
+?? moe_offload/gh200/results/step3.txt
+?? moe_offload/gh200/results/step3_run2.txt
+?? moe_offload/gh200/step2b_build.sh
+==== RT3a unit test ====
+==== RT3b e2e ====
+vllm from /workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/__init__.py
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_shifted.json
+---- skip off
+---- run on: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json", "cpu_offload_moe_policy": "global"}
+exit=0 (log /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_on.log)
+W1208 02:59:26.926000 3173737 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1208 02:59:26.971000 3173737 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+(MainProcess pid=3173737) INFO 12-08 02:59:37 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 3072 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 9437184 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3173737) INFO 12-08 02:59:57 [model_executor/offloader/moe_expert_offload.py:217] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.8836; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processing; all pages verified on their NUMA node.
+(MainProcess pid=3173737) DEBUG 12-08 03:00:02 [utils/import_utils.py:420] ImportError: cannot import name '_C' from partially initialized module 'vllm.third_party.deep_gemm' (most likely due to a circular import) (/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/third_party/deep_gemm/__init__.py)
+(MainProcess pid=3173737) INFO 12-08 03:00:27 [v1/core/kv_cache_utils.py:1218] GPU KV cache size: 514,048 tokens, Maximum concurrency for 4,096 tokens per request: 125.50x
+WROTE /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_on.json {'engine_args': {'gpu_memory_utilization': 0.85, 'cpu_offload_gb': 27, 'cpu_offload_moe_counts': '/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json', 'cpu_offload_moe_policy': 'global'}, 'load_seconds': 56.4, 'peak_gpu_used_during_load_gib': 79.26, 'numa_pages_after_load': {'0': 498918, '1': 442368}, 'texts': [' Paris. The capital of the United Kingdom is London. The capital of the United States is Washington, D.C. The capital of Brazil is Brasília. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Australia is Canberra. The capital of South Africa is Pretoria. The capital', " The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light, with its shorter wavelength, is scattered in all directions, making the sky look blue to our eyes. The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light,", ' The function should be able to handle large values of n efficiently. Additionally, the function should be able to handle negative values of n by returning the negative of the n-th Fibonacci number if n is negative. For example, fib(-5) should return -5. Also, the function should be able to handle n=', ' 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163'], 'ppl_tokens': 1602, 'perplexity': 4.92695426940918, 'decode_tok_per_s_bs1': 123.2, 'decode_tok_per_s_bs32': 656.1, 'numa_pages_after_warmup': {'0': 499234, '1': 442368}}
+---- run uva_whole_tensor: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_params": ["routed_experts.w13_weight", "routed_experts.w2_weight"]}
+exit=0 (log /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_uva_whole_tensor.log)
+W1208 03:00:51.565000 3174349 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1208 03:00:51.611000 3174349 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+(MainProcess pid=3174349) INFO 12-08 03:01:14 [uva.py:83] Total CPU offloaded parameters: 27.0
+(MainProcess pid=3174349) INFO 12-08 03:02:23 [kv_cache_utils.py:1218] GPU KV cache size: 508,928 tokens, Maximum concurrency for 4,096 tokens per request: 124.25x
+WROTE /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_uva_whole_tensor.json {'engine_args': {'gpu_memory_utilization': 0.85, 'cpu_offload_gb': 27, 'cpu_offload_params': ['routed_experts.w13_weight', 'routed_experts.w2_weight']}, 'load_seconds': 87.6, 'peak_gpu_used_during_load_gib': 79.36, 'numa_pages_after_load': {'0': 648060, '1': 8192}, 'texts': [' Paris. The capital of the United Kingdom is London. The capital of the United States is Washington, D.C. The capital of Brazil is Brasília. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Australia is Canberra. The capital of South Africa is Pretoria. The capital', " The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light, with its shorter wavelength, is scattered in all directions, making the sky look blue to our eyes. The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light,", ' The function should be able to handle large values of n efficiently. Additionally, the function should be able to handle negative values of n by returning the negative of the n-th Fibonacci number if n is negative. For example, fib(-5) should return -5. Also, the function should be able to handle n=', ' 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163'], 'ppl_tokens': 1602, 'perplexity': 4.92695426940918, 'decode_tok_per_s_bs1': 116.9, 'decode_tok_per_s_bs32': 600.5, 'numa_pages_after_warmup': {'0': 648381, '1': 8192}}
+---- --cpu-offload-params selects which expert weights MoE offload places: w13 only
+---- run on_w13: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json", "cpu_offload_params": ["routed_experts.w13_weight"]}
+exit=0 (log /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_on_w13.log)
+W1208 03:02:49.284000 3174962 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1208 03:02:49.330000 3174962 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+(MainProcess pid=3174962) INFO 12-08 03:03:00 [moe_expert_offload.py:107] MoE expert offload: global policy keeps 1536 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 6291456 B per expert over ['w13_weight']
+(MainProcess pid=3174962) INFO 12-08 03:03:12 [moe_expert_offload.py:217] MoE expert offload placed 9.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.7560; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processing; all pages verified on their NUMA node.
+(MainProcess pid=3174962) INFO 12-08 03:04:11 [kv_cache_utils.py:1218] GPU KV cache size: 515,072 tokens, Maximum concurrency for 4,096 tokens per request: 125.75x
+WROTE /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/e2e_on_w13.json {'engine_args': {'gpu_memory_utilization': 0.85, 'cpu_offload_gb': 27, 'cpu_offload_moe_counts': '/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json', 'cpu_offload_params': ['routed_experts.w13_weight']}, 'load_seconds': 77.4, 'peak_gpu_used_during_load_gib': 79.39, 'numa_pages_after_load': {'0': 500655, '1': 147456}, 'texts': [' Paris. The capital of the United Kingdom is London. The capital of the United States is Washington, D.C. The capital of Brazil is Brasília. The capital of Japan is Tokyo. The capital of India is New Delhi. The capital of Australia is Canberra. The capital of South Africa is Pretoria. The capital', " The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light, with its shorter wavelength, is scattered in all directions, making the sky look blue to our eyes. The sky appears blue because molecules in the Earth's atmosphere scatter shorter wavelengths of light more effectively. Blue light,", ' The function should be able to handle large values of n efficiently. Additionally, the function should be able to handle negative values of n by returning the negative of the n-th Fibonacci number if n is negative. For example, fib(-5) should return -5. Also, the function should be able to handle n=', ' 101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163'], 'ppl_tokens': 1602, 'perplexity': 4.92695426940918, 'decode_tok_per_s_bs1': 115.2, 'decode_tok_per_s_bs32': 617.7, 'numa_pages_after_warmup': {'0': 500969, '1': 147456}}
+PASS on_w13 placed w13_weight only
+---- negative: count file numbered 1..48 (layer 0 missing) must fail at startup
+---- skip shifted
+==== compare off vs on ====
+{
+ "num_layers": 48,
+ "gpu_experts": 3072,
+ "cpu_experts": 3072,
+ "gpu_fraction_of_experts": 0.5,
+ "weighted_gpu_hit_rate": 0.883634,
+ "min_gpu_experts_in_a_layer": 64,
+ "max_gpu_experts_in_a_layer": 64,
+ "expert_bytes": 9437184,
+ "gpu_gib": 27.0,
+ "cpu_gib": 27.0,
+ "warning": "expert_bytes (9437184) is not a multiple of granularity (2097152); per-tensor slab sizes must be checked \u2014 see references/backends.md section 1"
+}
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.926954 on 4.926954 (1602 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3072 == pairs - ceil(budget / expert_bytes) = 3072
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8836 oracle 0.883634
+PASS page-residency check passed at load
+load_seconds: off 473.8  on 56.4
+peak_gpu_used_during_load_gib: off 79.36  on 79.26
+decode_tok_per_s_bs1: off 248.5  on 123.2
+decode_tok_per_s_bs32: off 2476.5  on 656.1
+numa_pages_after_load: off {'0': 59455}  on {'0': 498918, '1': 442368}
+numa_pages_after_warmup: off {'0': 59729}  on {'0': 499234, '1': 442368}
+RESULT: ALL PASS
+COMPARE_EXIT=0
+off {'perplexity': 4.92695426940918, 'load_seconds': 473.8, 'peak_gpu_used_during_load_gib': 79.36, 'decode_tok_per_s_bs1': 248.5, 'decode_tok_per_s_bs32': 2476.5}
+on {'perplexity': 4.92695426940918, 'load_seconds': 56.4, 'peak_gpu_used_during_load_gib': 79.26, 'decode_tok_per_s_bs1': 123.2, 'decode_tok_per_s_bs32': 656.1}
+uva_whole_tensor {'perplexity': 4.92695426940918, 'load_seconds': 87.6, 'peak_gpu_used_during_load_gib': 79.36, 'decode_tok_per_s_bs1': 116.9, 'decode_tok_per_s_bs32': 600.5}
+on_w13 {'perplexity': 4.92695426940918, 'load_seconds': 77.4, 'peak_gpu_used_during_load_gib': 79.39, 'decode_tok_per_s_bs1': 115.2, 'decode_tok_per_s_bs32': 617.7}

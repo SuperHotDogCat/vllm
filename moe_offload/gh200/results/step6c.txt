@@ -1,0 +1,92 @@
+2026-12-08T12:14:43+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+==== unit test ====
+torch 2.14.0a0+4fdf77b940.nv26.08 page 65536
+PASS detect_numa_nodes(0) = NumaNodes(gpu=1, cpu=0)
+PASS torch.bfloat16 (8, 2048, 768): alloc
+PASS torch.bfloat16 (8, 2048, 768): residency 384 pages, misplaced 0 ()
+PASS torch.bfloat16 (8, 2048, 768): H2D copy_ (CPU -> placed) exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (GPU -> placed) exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (placed -> GPU) exact
+PASS torch.bfloat16 (8, 2048, 768): GPU matmul on every expert equals HBM copy
+PASS torch.bfloat16 (8, 2048, 768): residency after writes, misplaced 0
+PASS torch.bfloat16 (8, 2048, 768): Triton reads pinned placed memory exactly
+PASS torch.bfloat16 (8, 2048, 768): residency after pin, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): alloc
+PASS torch.uint8 (8, 5760, 1440): residency 1013 pages, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): H2D copy_ (CPU -> placed) exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (GPU -> placed) exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (placed -> GPU) exact
+PASS torch.uint8 (8, 5760, 1440): residency after writes, misplaced 0
+PASS torch.uint8 (8, 5760, 1440): Triton reads pinned placed memory exactly
+FAIL torch.uint8 (8, 5760, 1440): residency after pin, misplaced 17 ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0), (7864320, 1, 0), (7929856, 1, 0), (7995392, 1, 0), (8060928, 1, 0), (8126464, 1, 0))
+PASS rebind after smaller in-place repack: 6 runs, misplaced 0
+PASS place_like grown tensor: placed, exact, misplaced 0
+PASS place_like is a no-op for unplaced old
+PASS place_like rejects a non-expert-major replacement
+PASS live bytes after frees: 0
+PASS leak loop: live bytes 0
+PASS leak loop: GPU free memory delta 0 B (start->end), 592117760 B overall
+RESULT: 1 FAILED: ['torch.uint8 (8, 5760, 1440): residency after pin, misplaced 17 ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0), (7864320, 1, 0), (7929856, 1, 0), (7995392, 1, 0), (8060928, 1, 0), (8126464, 1, 0))']
+UNIT_EXIT=1
+---- fp8_moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 13, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_fp8.json"}
+exit=0
+(MainProcess pid=3439558) INFO 12-08 12:15:25 [model_executor/offloader/moe_expert_offload.py:218] MoE expert offload placed 14.0 GiB in GPU memory and 13.0 GiB in CPU memory; weighted GPU hit rate 0.8694; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bou
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.137862 on 4.137862 (1602 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3185 == pairs - ceil(budget / expert_bytes) = 3185
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8694 oracle 0.869357
+FAIL page-residency check passed at load
+load_seconds: off 70.5  on 48.4
+peak_gpu_used_during_load_gib: off 79.3  on 79.32
+decode_tok_per_s_bs1: off 266.6  on 217.2
+decode_tok_per_s_bs32: off 3650.6  on 1469.3
+numa_pages_after_load: off {'0': 57476}  on {'0': 269366, '1': 229320}
+numa_pages_after_warmup: off {'0': 57749}  on {'0': 269641, '1': 229320}
+RESULT: 1 FAILED
+fp8 reference: off bs1 266.6 bs32 3650.6; whole-tensor uva bs1 167.0 bs32 1110.6
+---- bf16_on: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_SYNTHETIC_qwen3_30b_a3b.json"}
+exit=0
+(MainProcess pid=3440832) INFO 12-08 12:16:37 [model_executor/offloader/moe_expert_offload.py:218] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.8836; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bou
+PASS greedy texts identical (offload off vs on)
+perplexity off 4.926954 on 4.926954 (1602 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3072 == pairs - ceil(budget / expert_bytes) = 3072
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8836 oracle 0.883634
+FAIL page-residency check passed at load
+load_seconds: off 473.8  on 57.1
+peak_gpu_used_during_load_gib: off 79.36  on 79.36
+decode_tok_per_s_bs1: off 248.5  on 129.2
+decode_tok_per_s_bs32: off 2476.5  on 692.5
+numa_pages_after_load: off {'0': 59455}  on {'0': 498917, '1': 442368}
+numa_pages_after_warmup: off {'0': 59729}  on {'0': 499242, '1': 442368}
+RESULT: 1 FAILED
+bf16 reference (unpinned on): bs1 123.2 bs32 656.1
+---- gptq_moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 6, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_gptq.json"}
+exit=0
+(MainProcess pid=3441503) INFO 12-08 12:18:15 [model_executor/offloader/moe_expert_offload.py:218] MoE expert offload placed 7.5 GiB in GPU memory and 6.0 GiB in CPU memory; weighted GPU hit rate 0.8942; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound
+PASS greedy texts identical (offload off vs on)
+perplexity off 5.146413 on 5.148362 (1602 tokens); max |dlogprob| gen 0 prompt 0.758
+FAIL perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3413 == pairs - ceil(budget / expert_bytes) = 3413
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8942 oracle 0.894205
+FAIL page-residency check passed at load
+load_seconds: off 81.2  on 59.1
+peak_gpu_used_during_load_gib: off 79.31  on 79.3
+decode_tok_per_s_bs1: off 235.4  on 228.1
+decode_tok_per_s_bs32: off 4496.4  on 2641.8
+numa_pages_after_load: off {'0': 57255, '1': 1}  on {'0': 153757, '1': 122868}
+numa_pages_after_warmup: off {'0': 57527, '1': 1}  on {'0': 154030, '1': 122868}
+RESULT: 2 FAILED
+gptq reference (unpinned moe): bs1 223.1 bs32 2599.0 (perplexity is nondeterministic, RT6b)

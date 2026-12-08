@@ -1,0 +1,16 @@
+2026-12-08T03:17:28+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/prompts_eval.json
+---- run off: {"gpu_memory_utilization": 0.85}
+exit=0
+---- run uva_whole_tensor: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_params": ["routed_experts.w13_weight", "routed_experts.w2_weight"]}
+exit=0
+(MainProcess pid=3178888) INFO 12-08 03:19:02 [uva.py:83] Total CPU offloaded parameters: 27.0
+---- run calib_global: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 27, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_calib.json"}
+exit=0
+(MainProcess pid=3179517) INFO 12-08 03:20:34 [moe_expert_offload.py:217] MoE expert offload placed 27.0 GiB in GPU memory and 27.0 GiB in CPU memory; weighted GPU hit rate 0.9086; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processin
+run                      ppl     bs1    bs32
+off                 4.926954   241.2  1945.3
+uva_whole_tensor    4.926954   110.2   495.1
+calib_global        4.926954   196.8   989.4

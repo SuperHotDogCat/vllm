@@ -1,0 +1,23 @@
+10 iterations x 2 tensors; steps with misplaced pages:
+  torch.uint8 (8, 5760, 1440) | 8 Triton read: 8/10 iterations, e.g. [(0, 17, ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0))), (1, 17, ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0)))]
+  torch.uint8 (8, 5760, 1440) | 9 after 2 s pinned: 8/10 iterations, e.g. [(0, 17, ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0))), (1, 17, ((7667712, 1, 0), (7733248, 1, 0), (7798784, 1, 0)))]
+live bytes: 0
+/sys/module/nvidia_uvm/parameters/uvm_ats_mode:1
+/sys/module/nvidia_uvm/parameters/uvm_disable_sam_migration:N
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_batch_count:256
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_migration_enable:-1
+/sys/module/nvidia_uvm/parameters/uvm_perf_access_counter_threshold:256
+/sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_block_order:2
+/sys/module/nvidia_uvm/parameters/uvm_perf_migrate_cpu_preunmap_enable:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_enable:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_min_faults:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_prefetch_threshold:51
+/sys/module/nvidia_uvm/parameters/uvm_perf_reenable_prefetch_faults_lapse_msec:1000
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_enable:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_epoch:2000
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_lapse_usec:500
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_max_resets:4
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_nap:1
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin:300
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_pin_threshold:10
+/sys/module/nvidia_uvm/parameters/uvm_perf_thrashing_threshold:3

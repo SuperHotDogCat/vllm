@@ -1,0 +1,32 @@
+PASS detect_numa_nodes(0) = NumaNodes(gpu=1, cpu=0)
+torch 2.14.0a0+4fdf77b940.nv26.08 page 65536 placement granularity 2097152
+PASS torch.bfloat16 (8, 2048, 768): alloc, base aligned to 2097152
+   torch.bfloat16 (8, 2048, 768): GPU free memory dropped 11599872 B, GPU runs 16777216 B
+PASS torch.bfloat16 (8, 2048, 768): zero-filled
+PASS torch.bfloat16 (8, 2048, 768): residency 384 pages, misplaced 0 ()
+PASS torch.bfloat16 (8, 2048, 768): H2D copy_ (CPU -> placed) and D2H exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (GPU -> placed) exact
+PASS torch.bfloat16 (8, 2048, 768): D2D copy_ (placed -> GPU) exact
+PASS torch.bfloat16 (8, 2048, 768): GPU matmul on every expert equals HBM copy
+PASS torch.bfloat16 (8, 2048, 768): Triton reads registered placed memory exactly (10x)
+PASS torch.bfloat16 (8, 2048, 768): residency after all accesses, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): alloc, base aligned to 2097152
+   torch.uint8 (8, 5760, 1440): GPU free memory dropped 21037056 B, GPU runs 37748736 B
+PASS torch.uint8 (8, 5760, 1440): zero-filled
+PASS torch.uint8 (8, 5760, 1440): residency 1024 pages, misplaced 0 ()
+PASS torch.uint8 (8, 5760, 1440): H2D copy_ (CPU -> placed) and D2H exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (GPU -> placed) exact
+PASS torch.uint8 (8, 5760, 1440): D2D copy_ (placed -> GPU) exact
+PASS torch.uint8 (8, 5760, 1440): Triton reads registered placed memory exactly (10x)
+PASS torch.uint8 (8, 5760, 1440): residency after all accesses, misplaced 0 ()
+   read GB/s: GPU experts min 2236, CPU experts max 379, plain HBM 2449
+PASS bandwidth: GPU experts read at HBM speed, CPU experts well below
+PASS rebind is a no-op for an unchanged layout
+PASS rebind after smaller in-place repack: 4 runs, misplaced 0
+PASS place_like grown tensor: placed, exact, misplaced 0
+PASS place_like is a no-op for unplaced old
+PASS place_like rejects a non-expert-major replacement
+PASS live bytes after frees: 0
+PASS leak loop: live bytes 0
+PASS leak loop: GPU free memory delta 0 B
+RESULT: ALL PASS

@@ -1,0 +1,81 @@
+2026-12-08T02:22:24+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+torch 2.14.0a0+4fdf77b940.nv26.08 cuda 13.4
+/usr/bin/ccache
+==== python deps (torch pins stripped, then restored) ====
+PIP_EXIT=0
+datasets 5.0.1 requires huggingface-hub<2.0,>=0.25.0, but you have huggingface-hub 2.6.0 which is incompatible.
+Successfully installed PyNvVideoCodec-2.2.4 aiohttp-3.14.5 certifi-2026.11.20 compressed-tensors-0.20.1 cuda-toolkit-13.5.0 filelock-4.3.3 flashinfer-python-0.7.6.post1 humming-kernels-0.1.20 multidict-7.2.1 orjson-3.13.0 pillow-13.0.0 portalocker-4.4.2 tokenspeed-mla-2.0.3 xgrammar-0.2.9 yarl-1.25.1
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+==== configure ====
+CONFIGURE_EXIT=0
+==== build (-k 0) ====
+BUILD_EXIT=1 (1006 s)
+---- failed units ----
+14395:FAILED: [code=1] deepgemm_C/.built /workspace/moeoffloadexperimenttest/vllm2/vllm/cmake-build-release/deepgemm_C/.built 
+---- first compiler errors ----
+14405:csrc/utils/torch_compat.hpp:41:27: error: ‘bitwise_and’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::bitwise_and’?
+14412:csrc/utils/torch_compat.hpp:46:27: error: ‘bitwise_or’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::bitwise_or’?
+14419:csrc/utils/torch_compat.hpp:51:27: error: ‘bitwise_left_shift’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::bitwise_left_shift’?
+14426:csrc/utils/torch_compat.hpp:56:27: error: ‘bitwise_right_shift’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::bitwise_right_shift’?
+14433:csrc/utils/torch_compat.hpp:61:27: error: ‘floor_divide’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::floor_divide’?
+14444:csrc/runtime/../utils/compatibility.hpp:10:39: error: ‘TORCH_VERSION_2_14_0’ was not declared in this scope; did you mean ‘TORCH_VERSION_2_11_0’?
+14471:csrc/apis/../jit_kernels/impls/smxx_layout.hpp:152:77: error: could not convert ‘c10::ScalarType::Int’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14476:csrc/apis/../jit_kernels/impls/smxx_layout.hpp:166:95: error: could not convert ‘c10::ScalarType::Int’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14482:csrc/apis/layout.hpp:54:49: error: ‘index_select’ is not a member of ‘torch::stable’
+14487:csrc/apis/sm120_dispatch.hpp:61:34: error: ‘bitwise_or’ is not a member of ‘torch::stable’; did you mean ‘deep_gemm::torch_compat::bitwise_or’?
+14495:csrc/apis/einsum.hpp:325:44: error: ‘permute’ is not a member of ‘torch::stable’
+14498:csrc/apis/einsum.hpp:326:46: error: ‘permute’ is not a member of ‘torch::stable’
+14501:csrc/apis/einsum.hpp:329:43: error: ‘permute’ is not a member of ‘torch::stable’
+14504:csrc/apis/einsum.hpp:331:70: error: ‘permute’ is not a member of ‘torch::stable’
+14507:csrc/apis/einsum.hpp:334:49: error: ‘permute’ is not a member of ‘torch::stable’
+14510:csrc/apis/einsum.hpp:340:44: error: ‘permute’ is not a member of ‘torch::stable’
+14513:csrc/apis/einsum.hpp:341:46: error: ‘permute’ is not a member of ‘torch::stable’
+14516:csrc/apis/einsum.hpp:343:49: error: ‘permute’ is not a member of ‘torch::stable’
+14519:csrc/apis/einsum.hpp:345:46: error: ‘permute’ is not a member of ‘torch::stable’
+14522:csrc/apis/einsum.hpp:346:44: error: ‘permute’ is not a member of ‘torch::stable’
+14525:csrc/apis/einsum.hpp:348:49: error: ‘permute’ is not a member of ‘torch::stable’
+14528:csrc/apis/einsum.hpp:355:49: error: ‘permute’ is not a member of ‘torch::stable’
+14531:csrc/apis/einsum.hpp:357:46: error: ‘permute’ is not a member of ‘torch::stable’
+14534:csrc/apis/einsum.hpp:358:49: error: ‘permute’ is not a member of ‘torch::stable’
+14537:csrc/apis/einsum.hpp:360:46: error: ‘permute’ is not a member of ‘torch::stable’
+14558:csrc/apis/locality_domain.hpp:227:65: error: could not convert ‘c10::ScalarType::Int’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14646:csrc/apis/../jit_kernels/impls/sm90_fp8_fp4_mega_moe.hpp:78:95: error: could not convert ‘c10::ScalarType::Float8_e4m3fn’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14661:csrc/apis/../jit_kernels/impls/sm100_nvfp4_mega_moe.hpp:122:72: error: could not convert ‘c10::ScalarType::Byte’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14703:csrc/apis/mega_mhc_inference.hpp:217:64: error: could not convert ‘c10::ScalarType::BFloat16’ from ‘c10::ScalarType’ to ‘torch::headeronly::IntHeaderOnlyArrayRef’ {aka ‘c10::HeaderOnlyArrayRef<long int>’}
+14708:error: command '/usr/bin/aarch64-linux-gnu-g++' failed with exit code 1
+==== install each extension into the source tree ====
+INSTALLED _C_stable_libtorch
+INSTALLED _moe_C_stable_libtorch
+INSTALLED cumem_allocator
+INSTALLED spinloop
+INSTALLED fs_io_C
+INSTALLED _vllm_fa2_C
+INSTALLED _vllm_fa3_C
+INSTALLED triton_kernels
+INSTALLED _vllm_fa4_cutedsl_C
+INSTALLED _flashmla_C
+INSTALLED _flashmla_extension_C
+INSTALLED _deepselect_C
+INSTALLED _flashkda_C
+INSTALLED _deep_gemm_C
+INSTALLED fmha_sm100
+INSTALLED tml_fa4
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/_C_stable_libtorch.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/_flashkda_C.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/_flashmla_C.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/_flashmla_extension_C.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/_moe_C_stable_libtorch.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/cumem_allocator.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/fs_io_C.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/spinloop.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/vllm_flash_attn/_vllm_fa2_C.abi3.so
+/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/vllm_flash_attn/_vllm_fa3_C.abi3.so
+==== smoke test ====
+W1208 02:40:54.630000 3162782 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1208 02:40:54.715000 3162782 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+uva view ok: cuda:0 True
+vllm python import ok
+SMOKE_EXIT=0

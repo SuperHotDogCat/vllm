@@ -1,0 +1,89 @@
+2026-12-08T03:28:09+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+ M MOE_OFFLOAD_PLAN.md
+ M moe_offload/gh200/e2e_run.py
+D  moe_offload/gh200/step2_build.sh
+ M moe_offload/gh200/step3.sh
+ M vllm/model_executor/offloader/moe_expert_offload.py
+ M vllm/model_executor/offloader/numa_memory.py
+ M vllm/model_executor/offloader/uva.py
+
+================ fp8: /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8, 48 layers x 128 experts, GB=13 ================
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_fp8.json from /workspace/master-research/moe_measurement/qwen_router_logs_allgenre_thinking accesses/layer 310848
+---- fp8/off: {"gpu_memory_utilization": 0.85}
+exit=0
+---- fp8/moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 13, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_fp8.json"}
+exit=1
+(MainProcess pid=3181206) INFO 12-08 03:30:01 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 3185 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 4718592 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3181206) INFO 12-08 03:30:20 [model_executor/offloader/moe_expert_offload.py:217] MoE expert offload placed 14.0 GiB in GPU memory and 13.0 GiB in CPU memory; weighted GPU hit rate 0.8694; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processing; all pages verified on their NUMA node.
+[rank0]:     shared_output, hidden_states = self._apply_quant_method(
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm2/vllm/vllm/model_executor/layers/fused_moe/runner/moe_runner.py", line 688, in _apply_quant_method
+[rank0]:     return self.quant_method.apply(
+[rank0]: ValueError: Pointer argument cannot be accessed from Triton (cpu tensor?)
+---- fp8/uva: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 13, "cpu_offload_params": ["routed_experts"]}
+exit=0
+(MainProcess pid=3182091) INFO 12-08 03:31:19 [uva.py:83] Total CPU offloaded parameters: 13.32
+fp8/moe: no result (FileNotFoundError)
+fp8/off  ppl 4.137862 bs1   266.6 bs32  3650.6 texts equal {'uva': True}
+fp8/uva  ppl 4.137862 bs1   167.0 bs32  1110.6 texts equal {'off': True}
+
+================ gptq: Qwen/Qwen3-30B-A3B-GPTQ-Int4, 48 layers x 128 experts, GB=6 ================
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_gptq.json from /workspace/master-research/moe_measurement/qwen_router_logs_allgenre_thinking accesses/layer 310848
+---- gptq/off: {"gpu_memory_utilization": 0.85}
+exit=0
+---- gptq/moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 6, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_gptq.json"}
+exit=0
+(MainProcess pid=3183439) INFO 12-08 03:34:42 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 3413 of 6144 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 2359296 B per expert over ['w13_qweight', 'w2_qweight']
+(MainProcess pid=3183439) INFO 12-08 03:35:12 [model_executor/offloader/moe_expert_offload.py:217] MoE expert offload placed 7.5 GiB in GPU memory and 6.0 GiB in CPU memory; weighted GPU hit rate 0.8942; page size 65536 B, shared pages go to the GPU (GPU bytes +0 vs. requested); 0 page runs re-bound after weight processing; all pages verified on their NUMA node.
+---- gptq/uva: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 6, "cpu_offload_params": ["routed_experts"]}
+exit=0
+(MainProcess pid=3184112) INFO 12-08 03:36:36 [uva.py:83] Total CPU offloaded parameters: 6.05
+PASS greedy texts identical (offload off vs on)
+perplexity off 5.146413 on 5.146897 (1602 tokens); max |dlogprob| gen 0 prompt 0.572
+FAIL perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 3413 == pairs - ceil(budget / expert_bytes) = 3413
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8942 oracle 0.894205
+PASS page-residency check passed at load
+load_seconds: off 81.2  on 88.6
+peak_gpu_used_during_load_gib: off 79.31  on 79.31
+decode_tok_per_s_bs1: off 235.4  on 223.1
+decode_tok_per_s_bs32: off 4496.4  on 2599.0
+numa_pages_after_load: off {'0': 57255, '1': 1}  on {'0': 155618, '1': 122868}
+numa_pages_after_warmup: off {'0': 57527, '1': 1}  on {'0': 155891, '1': 122868}
+RESULT: 1 FAILED
+gptq/off  ppl 5.146413 bs1   235.4 bs32  4496.4 texts equal {'moe': True, 'uva': True}
+gptq/moe  ppl 5.146897 bs1   223.1 bs32  2599.0 texts equal {'off': True, 'uva': True}
+gptq/uva  ppl 5.143466 bs1   183.2 bs32  1928.5 texts equal {'off': True, 'moe': True}
+
+================ mxfp4: /workspace/master-research/moe_measurement/gpt-oss-20b, 24 layers x 32 experts, GB=5 ================
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_mxfp4.json from /workspace/master-research/moe_measurement/router_logs accesses/layer 78236
+---- mxfp4/off: {"gpu_memory_utilization": 0.85}
+exit=1
+(MainProcess pid=3184966) WARNING 12-08 03:38:23 [rocm.py:55] Failed to import from amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+(MainProcess pid=3184966) WARNING 12-08 03:38:23 [rocm.py:60] Failed to import from vllm._C with ModuleNotFoundError("No module named 'vllm._C'")
+(MainProcess pid=3184966) WARNING 12-08 03:38:23 [rocm.py:71] Failed to import from vllm._rocm_C with ModuleNotFoundError("No module named 'vllm._rocm_C'")
+[rank0]:     quant_method.process_weights_after_loading(module)
+[rank0]: AssertionError
+---- mxfp4/moe: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_mxfp4.json"}
+exit=1
+(MainProcess pid=3186067) WARNING 12-08 03:38:45 [platforms/rocm.py:55] Failed to import from amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+(MainProcess pid=3186067) WARNING 12-08 03:38:45 [platforms/rocm.py:60] Failed to import from vllm._C with ModuleNotFoundError("No module named 'vllm._C'")
+(MainProcess pid=3186067) WARNING 12-08 03:38:45 [platforms/rocm.py:71] Failed to import from vllm._rocm_C with ModuleNotFoundError("No module named 'vllm._rocm_C'")
+(MainProcess pid=3186067) INFO 12-08 03:38:45 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 361 of 768 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 13219200 B per expert over ['w13_weight', 'w13_weight_scale', 'w2_weight', 'w2_weight_scale']
+[rank0]:     quant_method.process_weights_after_loading(module)
+[rank0]: AssertionError
+---- mxfp4/uva: {"gpu_memory_utilization": 0.85, "cpu_offload_gb": 5, "cpu_offload_params": ["routed_experts"]}
+exit=1
+(MainProcess pid=3186544) WARNING 12-08 03:39:07 [rocm.py:55] Failed to import from amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+(MainProcess pid=3186544) WARNING 12-08 03:39:07 [rocm.py:60] Failed to import from vllm._C with ModuleNotFoundError("No module named 'vllm._C'")
+(MainProcess pid=3186544) WARNING 12-08 03:39:07 [rocm.py:71] Failed to import from vllm._rocm_C with ModuleNotFoundError("No module named 'vllm._rocm_C'")
+(MainProcess pid=3186544) INFO 12-08 03:39:09 [uva.py:83] Total CPU offloaded parameters: 5.12
+[rank0]:     quant_method.process_weights_after_loading(module)
+[rank0]: AssertionError
+mxfp4/off: no result (FileNotFoundError)
+mxfp4/moe: no result (FileNotFoundError)
+mxfp4/uva: no result (FileNotFoundError)

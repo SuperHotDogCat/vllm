@@ -1,0 +1,72 @@
+2026-12-08T11:55:56+09:00
+gh1
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
+==== probe ====
+torch 2.14.0a0+4fdf77b940.nv26.08 triton 3.8.0
+zoneinfo: Node 0, zone      DMA
+zoneinfo: Node 0, zone    DMA32
+zoneinfo: Node 0, zone   Normal
+zoneinfo: Node 0, zone  Movable
+zoneinfo: Node 0, zone   Device
+zoneinfo: Node 1, zone      DMA
+zoneinfo: Node 1, zone    DMA32
+zoneinfo: Node 1, zone   Normal
+zoneinfo: Node 1, zone  Movable
+zoneinfo: Node 1, zone   Device
+zoneinfo: Node 2, zone      DMA
+zoneinfo: Node 2, zone    DMA32
+zoneinfo: Node 2, zone   Normal
+zoneinfo: Node 2, zone  Movable
+zoneinfo: Node 2, zone   Device
+zoneinfo: Node 3, zone      DMA
+zoneinfo: Node 3, zone    DMA32
+zoneinfo: Node 3, zone   Normal
+zoneinfo: Node 3, zone  Movable
+zoneinfo: Node 3, zone   Device
+zoneinfo: Node 4, zone      DMA
+zoneinfo: Node 4, zone    DMA32
+zoneinfo: Node 4, zone   Normal
+zoneinfo: Node 4, zone  Movable
+zoneinfo: Node 4, zone   Device
+zoneinfo: Node 5, zone      DMA
+zoneinfo: Node 5, zone    DMA32
+zoneinfo: Node 5, zone   Normal
+zoneinfo: Node 5, zone  Movable
+zoneinfo: Node 5, zone   Device
+zoneinfo: Node 6, zone      DMA
+zoneinfo: Node 6, zone    DMA32
+zoneinfo: Node 6, zone   Normal
+zoneinfo: Node 6, zone  Movable
+zoneinfo: Node 6, zone   Device
+zoneinfo: Node 7, zone      DMA
+zoneinfo: Node 7, zone    DMA32
+zoneinfo: Node 7, zone   Normal
+zoneinfo: Node 7, zone  Movable
+zoneinfo: Node 7, zone   Device
+zoneinfo: Node 8, zone      DMA
+zoneinfo: Node 8, zone    DMA32
+zoneinfo: Node 8, zone   Normal
+zoneinfo: Node 8, zone  Movable
+zoneinfo: Node 8, zone   Device
+unregistered: cuPointerGetAttribute = 1
+unregistered: triton read -> ValueError: Pointer argument cannot be accessed from Triton (cpu tensor?)
+cudaHostRegister(default) -> cudaError.success
+  registered: residency 384 pages, misplaced 0 ()
+  registered: cuPointerGetAttribute = 0
+  registered: triton read -> ok, exact
+  registered: matmul equals HBM copy: True
+  cudaHostUnregister -> cudaError.success
+  after unregister: misplaced 31
+live bytes after free: 0
+PROBE_EXIT=0
+---- fp8_fic_off: {"gpu_memory_utilization": 0.85, "moe_backend": "flashinfer_cutlass"}
+exit=0
+---- fp8_fic_moe: {"gpu_memory_utilization": 0.85, "moe_backend": "flashinfer_cutlass", "cpu_offload_gb": 13, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_m6_fp8.json"}
+exit=1
+[rank0]:     raise RuntimeError(
+[rank0]: RuntimeError: model.layers.0.mlp.experts.w13_weight: 1 of 6144 pages are not on their placed NUMA node (byte offset, expected, actual): ((146341888, 0, -2),)
+---- gptq_off2: {"gpu_memory_utilization": 0.85}
+exit=0
+m6_fp8_off vs m6b_fp8_fic_off: texts equal False, ppl 4.137862 vs 4.132185, max |dlogprob| 1.46, bs1 266.6 vs 179.6, bs32 3650.6 vs 3019.8
+m6b_fp8_fic_moe missing: FileNotFoundError
+m6_gptq_off vs m6b_gptq_off2: texts equal True, ppl 5.146413 vs 5.149918, max |dlogprob| 0.603, bs1 235.4 vs 235.0, bs32 4496.4 vs 4441.1

@@ -1,0 +1,732 @@
++ date -Is
+2026-12-08T01:59:00+09:00
++ hostname
+gh1
++ git -C /workspace/moeoffloadexperimenttest/vllm2/vllm log -1 --oneline
+fb2ba5a [Misc] Record MoE offload branch and commits in the plan
++ python3 -c 'import torch; print(torch.__version__, torch.version.cuda)'
+2.14.0a0+4fdf77b940.nv26.08 13.4
++ export TORCH_CUDA_ARCH_LIST=9.0 MAX_JOBS=32 CCACHE_NOHASHDIR=true
++ TORCH_CUDA_ARCH_LIST=9.0
++ MAX_JOBS=32
++ CCACHE_NOHASHDIR=true
++ python3 tools/use_existing_torch.py
+>>> removed from requirements/cpu.txt: torch==2.14.0+cpu; platform_machine == "x86_64" or platform_machine == "s390x" or platform_machine == "aarch64"
+>>> removed from requirements/cpu.txt: torch==2.14.0; platform_system == "Darwin" or platform_machine == "ppc64le" or platform_machine == "riscv64"
+>>> removed from requirements/cpu.txt: # required for the image processor of minicpm-o-2_6, this must be updated alongside torch
+>>> removed from requirements/cpu.txt: torchaudio; platform_machine != "s390x" and platform_machine != "riscv64"
+>>> removed from requirements/cpu.txt: # required for the image processor of phi3v, this must be updated alongside torch
+>>> removed from requirements/cpu.txt: torchvision; platform_machine != "riscv64"
+>>> removed from requirements/cpu.txt: # required for the torchcodec video and image decoding backends
+>>> removed from requirements/cpu.txt: torchcodec >= 0.16; platform_machine != "riscv64" and platform_machine != "ppc64le"
+>>> removed from requirements/cpu.txt: # Intel Extension for PyTorch, only for x86_64 CPUs
+>>> removed from requirements/xpu.txt: --extra-index-url=https://download.pytorch.org/whl/xpu
+>>> removed from requirements/xpu.txt: torch==2.15.0
+>>> removed from requirements/xpu.txt: torchaudio
+>>> removed from requirements/xpu.txt: torchvision
+>>> removed from requirements/xpu.txt: torchcodec >= 0.16 # Required for the torchcodec video and image decoding backends
+>>> removed from requirements/cuda.txt: torch==2.14.0
+>>> removed from requirements/cuda.txt: torchaudio==2.11.1
+>>> removed from requirements/cuda.txt: # These must be updated alongside torch
+>>> removed from requirements/cuda.txt: torchvision==0.29.2 # Required for phi3v processor. See https://github.com/pytorch/vision?tab=readme-ov-file#installation for corresponding version
+>>> removed from requirements/cuda.txt: torchcodec >= 0.16
+>>> removed from requirements/rubin-prerelease.txt: # Public prerelease PyTorch nightly pins for Rubin bring-up.
+>>> removed from requirements/rubin-prerelease.txt: # torch is the cu135 nightly, matching the Rubin image's CUDA 13.5. PyTorch
+>>> removed from requirements/rubin-prerelease.txt: # publishes no cu135 torchvision or torchaudio yet, so they use the cu134
+>>> removed from requirements/rubin-prerelease.txt: # TODO(rubin-bringup): delete once Rubin APIs ship in regular PyTorch wheels
+>>> removed from requirements/rubin-prerelease.txt: --extra-index-url https://download.pytorch.org/whl/nightly/cu135
+>>> removed from requirements/rubin-prerelease.txt: --extra-index-url https://download.pytorch.org/whl/nightly/cu134
+>>> removed from requirements/rubin-prerelease.txt: # torch pulls triton==3.9.0+gitb7ddcf86 from PyTorch's index. CUDA 13.5.0's
+>>> removed from requirements/rubin-prerelease.txt: # Before bumping torch, check cmake/nvidia-toolchain-version.json at the Triton
+>>> removed from requirements/rubin-prerelease.txt: # commit in torch's triton==X+git<sha> requirement.
+>>> removed from requirements/rubin-prerelease.txt: torch==2.16.0.dev20261116+cu135
+>>> removed from requirements/rubin-prerelease.txt: torchvision==0.30.0.dev20261116+cu134
+>>> removed from requirements/rubin-prerelease.txt: torchaudio==2.11.0.dev20261116+cu134
+>>> removed from requirements/build/cpu.txt: torch==2.14.0+cpu; platform_machine == "x86_64" or platform_machine == "s390x" or platform_machine == "aarch64"
+>>> removed from requirements/build/cpu.txt: torch==2.14.0; platform_system == "Darwin" or platform_machine == "ppc64le"  or platform_machine == "riscv64"
+>>> removed from requirements/build/tpu.txt: --extra-index-url https://download.pytorch.org/whl/cpu
+>>> removed from requirements/build/tpu.txt: torch==2.14.0+cpu
+>>> removed from requirements/build/cuda.txt: torch==2.14.0
+>>> removed from requirements/test/cpu.txt: #    uv pip compile --generate-hashes requirements/test/cuda.in -o requirements/test/cpu.txt --index-strategy unsafe-best-match --torch-backend cpu --python-platform x86_64-manylinux_2_28 --python-version 3.14
+>>> removed from requirements/test/cpu.txt: # via torch-abi-audit
+>>> removed from requirements/test/cpu.txt: #   vector-quantize-pytorch
+>>> removed from requirements/test/cpu.txt: # via vector-quantize-pytorch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: # via open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   torchvision
+>>> removed from requirements/test/cpu.txt: open-clip-torch==2.32.0 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:0220bc111162527eb738c1fe20dbfd6ea45dfe44726b54a4de18d3945d8f2f00 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:80b35b43e37afc2b6173aa5ab0ad68744ab3a3211e624f72dfe743a162707637
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   torchvision
+>>> removed from requirements/test/cpu.txt: # via torch-abi-audit
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: segmentation-models-pytorch==0.5.0 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:c34e09047771aa4dd8878b4f899e8125700cd1f8f7db16e58c37204154151a05 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:cabba8aced6ef7bdcd6288dd9e1dc2840848aa819d539c455bd07aeceb2fdf96
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: torch==2.14.0+cpu \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:019463a7566401db8b1ed142026086db8fa680abda49ec41a60a8718d88e891d \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:07aefe1a437b6f1b41b0cba15e16583e2f43549ec9d062fcea8e7981a78e014a \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:07d50e40232d2757be323693e38f531e04ee654d40537bc0b04e787c1e73a27a \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:08894195f84541edcbd09072e6c53b791d4cdd09f650b05473f35718a848fd7b \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:092d5c12938850dfbd90a654b3c8dac34c33e300f88eb19ee6f4ef93992c6347 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:160e1bc46aeded3111d2801f8ae10dc9a1b946843a7e126b4dbf5e19c5706e95 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:18b417c953e9b4d8b79294ca5184586790f0a609b3929e39258cea854b945870 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:266a253980047f3c037191f45d7e7ecfa838d13102141ca57b86fcc892663004 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:27b34640fea7268862961b734c723873e15b1c2657b1eb84bcfac053e5841527 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:2baf9cbaef964d821465df0c53a91cc01b2d0ea29ebd199e2f9c7d27a7fc70a4 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:38f0a0330267b36d76b988754878d94001c1519fe3743bd92f038ce5622bea5a \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:3fa39713d13f23563ad11636bfff76b677ab4addbc240c54e6b7e47622e8973d \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:420e7dbed969bbd045b34105fa90d1ccf3e5c09c4e9b0d0a5f9df25df9d02d2e \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:4b1b78f8b9b1393576ef03cab0e6d941a6aa562b7539c45da12d80e86c09f9ed \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:5a3d72abbd3499175a4a6a45056fcc00898c2845235e534538cdcbdeedf642ae \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:673dbf5c9bbadfffab7a386b6dd7a0c219f1408a328b7b4e86d0ae551cdafa42 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:70a98493729cdd06f2735a7e4c4867e64e5d5b4eebbd6ffb841b7b034b16aff3 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:70b02d91b68ba0652b53294f51afbe774eea0f1f52b91a20207982298af294a2 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:738cd9237bf63443a5e5f9652e5115f7b0510b089636a43d4011e9fccede714f \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:7beed32d29ad533bb32fb5122f34050c54286d0a3933024edf7e36c489ce3c82 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:8e2c47c6556c7d5a85848634372bb2252907d411e9cad669c99406856d536eb5 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:8fe5ff05cf3511daecdea986005f312f3b9cdbaf07ccf0bc42c68d01a4ae5d4d \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:a09987c95ec4cffdb6df798d3d641558110a334cfccce22f2f046d83142bc260 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:a6ff46c0c0c4f5b9b399dff5e4856a98ce18e61ca14ad74b21790174c7cbde08 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:a8b2fa9a03d81bc083f279737fce1cd8d1ed2e267da92215260cd644dcfdd3fe \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:c1d81be03f715eca5b065fc767f73b2a26668a16d614e163a4378a3f38a5e471 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:ca9b3c2c652587f7b26c86d30be3648f553bd07fb3cf9b3edb645e7eafe295a3 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:d87cfff3af33c937b88c9bc6c0dfa17f2156e2599f63447c696f2345928b518a \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:da8140c3d4a41500d29710e35bf8e66a4295ec31026487c69f54a3f583310f8d \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:e22ddf8a9fff9934fe2dd2440d45c437bb0539f2d6d24b57b26981d6dca4157c \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:f152f41dc5dc462afe0de780e451ebb47ea8b4451f8f919f9537aa8e2cbe1d7e \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:f2ffdacd95d7090a8bdfa8426f5d1557625874b19a96ba23a41f640d4a0c9c28 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:ff2e3a049e4c6d406d2f87acad9b2907d5052a3fa6d0e658b5f6e48d46bae11b
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   torchaudio
+>>> removed from requirements/test/cpu.txt: #   torchvision
+>>> removed from requirements/test/cpu.txt: #   vector-quantize-pytorch
+>>> removed from requirements/test/cpu.txt: torch-abi-audit==0.0.1 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:2024a9cde3cb6c3794b82030da7768fae23735ab214fa6eccc791495e2b73594 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:adc0e46217c924841ad1f0d0debdc111d170185bedba2e150a8a59c4d80b8f08
+>>> removed from requirements/test/cpu.txt: torchaudio==2.11.1+cpu \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:225163573057c05095824dcb7955b4bf605cae688add842951cba20d54cc4470 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:684d418d5aa2c98a8dff9a4e8911825da1109cda9b9e757eaf58ff9428c4577b \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:fc050a1aeb556f8a7f5ee01531e6ae9f130aed81452da6d9052d3429e3a68d9e
+>>> removed from requirements/test/cpu.txt: torchcodec==0.17.0+cpu \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:0efd2b40e5a902042d61457c1d5db22ad6ff62b024cf65a7af358f87fea2cf79 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:1626d5af9c6ebbbba23b2935901e8dabb24573a0ae68fca789d8b4d6c173c0bb \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:187383c26847db470a22a9aa8b15e45611dda594f3fdc1a6a32b670f1d7ddd82 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:3025e8f4b07df9858d094bd334b7cd555f7d4179815603ed176ff8e6cf9611b2 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:3b03a3ba2b843ba4df6fc87c559442e62252f0da9b88c48041029327479912bc \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:42245e3da6aa7b86d6db7387f21949a3ba8dca42b490510e043b964461d4a50d \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:453a2b8c3f558394c64d374aea883da88be017ac9ca5f53a0cae358b5531ecf2 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:6fbf462c74dfa04d775f488b42280240e5d6594691b2ed10234825728018fc01 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:77909686246dede20a50dbde1765039b38feb58ee18ea448b827d771fd9377bf \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:8c91aceeb3535d4f4ac714c508a470cb1e3b41ea0459f9e93af3f2bd308512c3 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:8e1a4ec1b5218f6f23ad5b51dc3faf54a9ec56336c1f9116230b5202002e358b \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:a6edb82992b3e29cc7af30641adeadac6bb2e4ed8a8b3d7b358fd96dfb24904c \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:aaf9ecf852894f2203fc2199f21fb7dbddda372960abedee488c01e8043229c9 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:ad67143ecdc26d6437e16eeec3ab1a560c6cc0390b2460b1d990b3cda93ccc57 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:b10013fb700da56d4cb073e096586f3392c1ca8d62f2cd783ccf464efa8c2b77 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:b4a33af2d0e049ef7872e06ea65305bbdb0e1fba15ba760cffdd06ac2de20955 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:d859426bd2fed833ed0826c6d3fefa7a261178cd550420bd536e9f073e7eea56 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:de8e58e5f30692ee7cf92b1b313d0ffdeaac95148525ef2a865067fca0255246 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:f34103030e325f6b1a153143d90de2a485f4dbb4bdb985a2fb85c954da8395fa \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:f4974d75c339e71f6c57af96cc25379307e7d9f1422894acedcb39a2a9e67e6a
+>>> removed from requirements/test/cpu.txt: torchvision==0.29.2+cpu \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:0be2f85933012cb487f844c7483665191653ee8684da89d6d0e34fd63c3a0a88 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:84cb034b4ad99ccfda755270f6a7fff8a1c6694450e29880b99e4a60274e800b \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:87631236a47be98ab21301e8cb4fc1cbb9325fe0aa7a022e18d2f894087b68c3
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   open-clip-torch
+>>> removed from requirements/test/cpu.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cpu.txt: #   torch
+>>> removed from requirements/test/cpu.txt: vector-quantize-pytorch==1.21.2 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:101551fdf077c38a996cd65666bbeb299ed2f3246682a51863cee1f7385e0755 \
+>>> removed from requirements/test/cpu.txt: --hash=sha256:df4e7059c0ac633c032d2312fb73cc87a52a7c912264e59e4e08258f26754eee
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: #   torchvision
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: open-clip-torch==2.32.0 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:0220bc111162527eb738c1fe20dbfd6ea45dfe44726b54a4de18d3945d8f2f00 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:80b35b43e37afc2b6173aa5ab0ad68744ab3a3211e624f72dfe743a162707637
+>>> removed from requirements/test/xpu.txt: #   torchvision
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: # via torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: torch==2.15.0+xpu \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:021dcbb1e2fdb0aecfe0783ce1b738bbc2a2a1b40957a2f97e3efa99d1cf0e6e \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:1107461b7b86c8fb641792a863c7600b64866450661a334036799c4f11834521 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:123135368c5f4e2aaa4e87c26f67d6844b446e88a371de2fc9917486cc6ad6e9 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:16f89c6267e532bce5f6fc92fcbca8d3730a7271619f36063e7289e4fa688b15 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:18988a7744cd8126c4da7dd8bee30d6c99e6433540d66103ec158e9ee47d0ead \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:20466bb3a6c9742d98d306c760c604834211f308e05a1fa1143318c1bcd596db \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:402bfd4b0bdcc7ca4e56a74562aed220eea8754dba8a5b5e5b1fc6214b69706c \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:44347b554ff6d200859d7f23656c15c48736837c542851ab5b18b2db7fef2586 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:7ccfe7bd112232fddafb644656e8f10045ee5bc828407678c58a73ac6b86ff58 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:ad293f17b1491692f215720173133bc90cfee044d47bb4abcc55caf6c039cc18 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:bb878319e82da2ebc7098bbbbb540f31fd2b4834cb465d2f65cb595267b61166 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:bce990cb4403803098011d8ce79f352181fffa283cfc4d587f98603dc41683b8 \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:dc64841fffe57f0a3c3b658c17ddb3266ea51829dcce27d9796ed3cb2e49282e \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:f79f5121cf3b2dd80cdc4b70149f4230bd3b9e12b3aebc658d8b90f85241b867
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   torchvision
+>>> removed from requirements/test/xpu.txt: torchvision==0.29.2+xpu \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:b15295f0395380f1c460315e116548afb66e1ddaaa5ee2862cccbdcd119b8c7b \
+>>> removed from requirements/test/xpu.txt: --hash=sha256:f641acaee33eb1b369da755f93e1ee226b835ab7891552144bd077587701c8fc
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   open-clip-torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/xpu.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #    uv pip compile --generate-hashes requirements/test/cuda.in -c requirements/cuda.txt -o requirements/test/cuda.txt --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 --emit-index-url --python-platform x86_64-manylinux_2_28 --python-version 3.14
+>>> removed from requirements/test/cuda.txt: --extra-index-url https://download.pytorch.org/whl/cu132
+>>> removed from requirements/test/cuda.txt: # via torch-abi-audit
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: #   vector-quantize-pytorch
+>>> removed from requirements/test/cuda.txt: # via vector-quantize-pytorch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: # via open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   torchvision
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: # via torch
+>>> removed from requirements/test/cuda.txt: open-clip-torch==2.32.0 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:0220bc111162527eb738c1fe20dbfd6ea45dfe44726b54a4de18d3945d8f2f00 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:80b35b43e37afc2b6173aa5ab0ad68744ab3a3211e624f72dfe743a162707637
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   torchvision
+>>> removed from requirements/test/cuda.txt: # via torch-abi-audit
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: segmentation-models-pytorch==0.5.0 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:c34e09047771aa4dd8878b4f899e8125700cd1f8f7db16e58c37204154151a05 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:cabba8aced6ef7bdcd6288dd9e1dc2840848aa819d539c455bd07aeceb2fdf96
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: torch==2.14.0+cu132 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:02ca0c29d3ae8df621e71ec4216287236a5ba9fad7612f998dad25709be2e885 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:0b059371a41b7c868589b00ff60a9f72118bc9b3c0bf12e820c06eb2a3aab55b \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:14e3f4397510e4fd3313eb38eb977c91d859b6be9d0b18b016baeb3c24a013c4 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:1ddf5811c53ce6bb06b4a3bba483998e1737dc75695d2f652a1417ce9acd3623 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:283a1ffe998f71b5c0ebfef9352ef8b854b468c3348d0371be07dd3e27a2abe0 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:3a7224b43f44c8438f7d3d6c268c816b2113efa73ffe473196e82e2e98bce4aa \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:539326c667a9a39d0082a921aff45a0703d14a95cf07c85ba9a0992ac3b38c83 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:544c2072c0536ad9d6b4a484cb2fdf4e4cd6fbbc3f348e705ce5a2e812a20f34 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:64de03221a4835083970d93ea31060f2645b22f5f485f5102c90b74343b1c243 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:7a81c7c6e81fc2a6a264f1d8a70bfd8435c00905873f1d6460aef7b5717307f0 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:7c134d64e923c48f5836f548a3b6627a8210137ec967ac89b340aac38d695b31 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:9047b69c69b91b24e9bbbeb3c88c77a8f245e676ec3e301e5d91be67af9fa9ad \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:94d4bd181e39b6c68d916bc366108fb8134afcba410c333cebc24da078b11017 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:9b160a54e7eb62ec3ab65ae4c13289be36d2e5e024a0bd078475791b88b2ad6b \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:a8cd9485bd04d14cfdf235bca712964396cf38f6736068d907255a95287202be \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:a95e228125f4c6c7eaec892d8702a2134cead56bfd3dbb6dd08ab5f9a587c9f7 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:ace5d911d05b47e8c673ade02ff1736c70c66c3fa97cf85fe3d70d28c302799c \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:b68815421e1cd11d64abb35fc55417abe961627f692a7ae4934a33456cf51b05 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:c083c08cf72c207fefbd8bfca4935f8830af38cb1c6b9548bd589939b73f56c4 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:c7883d0c3426136dce06aabbb7f6924c15ffa0aa79e2d2a3d9bdcd84bbccd54c \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:cbeb1cf919c5234dbc39c7588d29352d79830f8dffc570835cdf4889b81c069f \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:cd1f8f00c6fc54fcda90e3846b68427894dc8f85ddf9ce59aef8ef0295b1e066 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:ddb1c7deb14c01fc3a46da9a4e9e4fe474748d4e964e5a8c272bc5116d1370fb \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:df799914f36949451d54c79e3ced2e45dd951d0f9df189c0414cc56914d08554
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   torchaudio
+>>> removed from requirements/test/cuda.txt: #   torchvision
+>>> removed from requirements/test/cuda.txt: #   vector-quantize-pytorch
+>>> removed from requirements/test/cuda.txt: torch-abi-audit==0.0.1 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:2024a9cde3cb6c3794b82030da7768fae23735ab214fa6eccc791495e2b73594 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:adc0e46217c924841ad1f0d0debdc111d170185bedba2e150a8a59c4d80b8f08
+>>> removed from requirements/test/cuda.txt: torchaudio==2.11.1+cu132 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:0fe03185cf2f6e0492c622bcce6222b2492646c8e651f98ff3c1b3e8544b1aee \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:7b0e2a7f61c3a9bbeae0c3ef3bf944695bc4be760d74f85af92f85035e38c9d8 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:c3a9228e74828810bc7afcf6cc3df5bd8f6557ba07fc73d14d66c981b221b3ab
+>>> removed from requirements/test/cuda.txt: torchcodec==0.17.0+cu132 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:0f5571562b1ff44be51d879203dfdb9bdc93fe5c7ba47a6c5f2fd5dd05bd54e3 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:1356dd584e6553883405625dbf2d42f22809b7e8c4f46140545c39b6297c1f7b \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:13d60acbf94cba6edd5f3d2c402a43004eb1c37a1a073d9bfcb5ab4957239c7d \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:2de9bd1f1171bb1de61a96ef7bdf1139e2fc8cadb887a101aad456c774029e82 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:44a9edc45e13705e15b9e86afe7080a3358d2e17c33f6b795c24729d449c9914 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:490a55902e1b98bea1440b9c3933e42b19311f287003e66c161b220584f4201f \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:637992360ba0aca06dc56855ee392922209ef745d7b97e32510cfe13aa4345fd \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:6abb697b8de472e8091a648731633331f15aa180d0edbd351f8f093aa702a892 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:7b6e4200eb442f081ea6f559f58684ba0bd226d38223549797c6f4383a08ed47 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:9bfeca53407d1a752ac6353e85223643cb44f78e84babc6c32d5bee1c31d5b59 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:9ddc799564a9c8b4de6f32fdcae84ce2332d30050c87117926ea5f6c16f9af32 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:bb9cda6558a6bcebc8b049a5047aa512732819d46b9a4e3fabb1f22c0b7ba738 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:c3edee8842373c49622a2b911108301c756d56a19f9d8dc76d9f899fcef21a42 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:caa6ea5aa974cc24fed3a682be06d46baf91f5f7b6e5ba3a84db77a224bc84e6 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:d31cf8d27e26922bbe5642c4669ad0b3ddff2f9d54f5079b9965f044026d657d \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:d36dd98e591c92d5df0b03c5e774ba826fbe5121d8fbfeab0711a508342c4e7e \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:dfa721168e2e968c2420a41f0114faa70a0088273c5f85cef2eee2808495eb56 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:e3f20b564764c74dc059e4cb1eb779da5c75ca90aa0c7d9bac85e49c3b93875b \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:f2f6b551d3f5e987f9c93c54318a311f98f446f454a5e4a7b09c87862cb761b9 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:fffdd2e18d36ef93bac0865ed6b5f5d0854c91c962002353d60651dcc5e32fa7
+>>> removed from requirements/test/cuda.txt: torchvision==0.29.2+cu132 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:1467eb5b8395d363d4b1e860ff852df79dcbf824b2684a66b9a4d2202e931a94 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:862549c03c6b69e5ce1178a29c0224983fa477b331f1518f59574e9123fd3562 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:9fd706c86025799e7dfec503513cd92f10081f3b99f1dd69994e2201406b8211
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   open-clip-torch
+>>> removed from requirements/test/cuda.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: #   torch
+>>> removed from requirements/test/cuda.txt: vector-quantize-pytorch==1.21.2 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:101551fdf077c38a996cd65666bbeb299ed2f3246682a51863cee1f7385e0755 \
+>>> removed from requirements/test/cuda.txt: --hash=sha256:df4e7059c0ac633c032d2312fb73cc87a52a7c912264e59e4e08258f26754eee
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: torch==2.15.0+xpu \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:021dcbb1e2fdb0aecfe0783ce1b738bbc2a2a1b40957a2f97e3efa99d1cf0e6e \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:1107461b7b86c8fb641792a863c7600b64866450661a334036799c4f11834521 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:123135368c5f4e2aaa4e87c26f67d6844b446e88a371de2fc9917486cc6ad6e9 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:16f89c6267e532bce5f6fc92fcbca8d3730a7271619f36063e7289e4fa688b15 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:18988a7744cd8126c4da7dd8bee30d6c99e6433540d66103ec158e9ee47d0ead \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:20466bb3a6c9742d98d306c760c604834211f308e05a1fa1143318c1bcd596db \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:402bfd4b0bdcc7ca4e56a74562aed220eea8754dba8a5b5e5b1fc6214b69706c \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:44347b554ff6d200859d7f23656c15c48736837c542851ab5b18b2db7fef2586 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:7ccfe7bd112232fddafb644656e8f10045ee5bc828407678c58a73ac6b86ff58 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:ad293f17b1491692f215720173133bc90cfee044d47bb4abcc55caf6c039cc18 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:bb878319e82da2ebc7098bbbbb540f31fd2b4834cb465d2f65cb595267b61166 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:bce990cb4403803098011d8ce79f352181fffa283cfc4d587f98603dc41683b8 \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:dc64841fffe57f0a3c3b658c17ddb3266ea51829dcce27d9796ed3cb2e49282e \
+>>> removed from requirements/test/kv_connectors_xpu.txt: --hash=sha256:f79f5121cf3b2dd80cdc4b70149f4230bd3b9e12b3aebc658d8b90f85241b867
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/kv_connectors_xpu.txt: #   torch
+>>> removed from requirements/test/quantization_deps_cuda.txt: #    uv pip compile requirements/test/quantization_deps.in -o requirements/test/quantization_deps_cuda.txt --generate-hashes --no-deps --index-strategy unsafe-best-match --torch-backend cu132 --python-platform x86_64-manylinux_2_28 --python-version 3.14
+>>> removed from requirements/test/quantization_deps_cuda.txt: torchao==0.18.0+cu132 \
+>>> removed from requirements/test/quantization_deps_cuda.txt: --hash=sha256:6de70ebe3a5ccc6113361723dabc08990fde4d5a3505ab0b9913e145609b6e12
+>>> removed from requirements/test/kv_connectors_cuda.txt: #    uv pip compile requirements/test/kv_connectors_cuda.in -c requirements/cuda.txt -c requirements/test/cuda.txt -o requirements/test/kv_connectors_cuda.txt --override requirements/test/kv_connectors_cuda.overrides --generate-hashes --no-emit-package nixl-cu12 --no-emit-package nvidia-nccl-cu13 --index-strategy unsafe-best-match --torch-backend cu132 --python-platform x86_64-manylinux_2_28 --python-version 3.14
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: torch==2.14.0+cu132 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:02ca0c29d3ae8df621e71ec4216287236a5ba9fad7612f998dad25709be2e885 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:0b059371a41b7c868589b00ff60a9f72118bc9b3c0bf12e820c06eb2a3aab55b \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:14e3f4397510e4fd3313eb38eb977c91d859b6be9d0b18b016baeb3c24a013c4 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:1ddf5811c53ce6bb06b4a3bba483998e1737dc75695d2f652a1417ce9acd3623 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:283a1ffe998f71b5c0ebfef9352ef8b854b468c3348d0371be07dd3e27a2abe0 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:3a7224b43f44c8438f7d3d6c268c816b2113efa73ffe473196e82e2e98bce4aa \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:539326c667a9a39d0082a921aff45a0703d14a95cf07c85ba9a0992ac3b38c83 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:544c2072c0536ad9d6b4a484cb2fdf4e4cd6fbbc3f348e705ce5a2e812a20f34 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:64de03221a4835083970d93ea31060f2645b22f5f485f5102c90b74343b1c243 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:7a81c7c6e81fc2a6a264f1d8a70bfd8435c00905873f1d6460aef7b5717307f0 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:7c134d64e923c48f5836f548a3b6627a8210137ec967ac89b340aac38d695b31 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:9047b69c69b91b24e9bbbeb3c88c77a8f245e676ec3e301e5d91be67af9fa9ad \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:94d4bd181e39b6c68d916bc366108fb8134afcba410c333cebc24da078b11017 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:9b160a54e7eb62ec3ab65ae4c13289be36d2e5e024a0bd078475791b88b2ad6b \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:a8cd9485bd04d14cfdf235bca712964396cf38f6736068d907255a95287202be \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:a95e228125f4c6c7eaec892d8702a2134cead56bfd3dbb6dd08ab5f9a587c9f7 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:ace5d911d05b47e8c673ade02ff1736c70c66c3fa97cf85fe3d70d28c302799c \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:b68815421e1cd11d64abb35fc55417abe961627f692a7ae4934a33456cf51b05 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:c083c08cf72c207fefbd8bfca4935f8830af38cb1c6b9548bd589939b73f56c4 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:c7883d0c3426136dce06aabbb7f6924c15ffa0aa79e2d2a3d9bdcd84bbccd54c \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:cbeb1cf919c5234dbc39c7588d29352d79830f8dffc570835cdf4889b81c069f \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:cd1f8f00c6fc54fcda90e3846b68427894dc8f85ddf9ce59aef8ef0295b1e066 \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:ddb1c7deb14c01fc3a46da9a4e9e4fe474748d4e964e5a8c272bc5116d1370fb \
+>>> removed from requirements/test/kv_connectors_cuda.txt: --hash=sha256:df799914f36949451d54c79e3ced2e45dd951d0f9df189c0414cc56914d08554
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/kv_connectors_cuda.txt: #   torch
+>>> removed from requirements/test/quantization_deps_rocm.txt: torchao==0.18.0 \
+>>> removed from requirements/test/quantization_deps_rocm.txt: --hash=sha256:5c2b4485341bf28b7fed2c4fc95b9f298e209f41685350f067de85527a05585e \
+>>> removed from requirements/test/quantization_deps_rocm.txt: --hash=sha256:6540b148e40ba81cbd4de86392225a076a1591146e9cebb099b3b234ba9feebe
+>>> removed from requirements/test/rocm.txt: #    uv pip compile --generate-hashes requirements/test/rocm.in -c requirements/rocm.txt -o requirements/test/rocm.txt --index-strategy unsafe-best-match --python-platform x86_64-manylinux_2_28 --python-version 3.14 --no-emit-package torch --no-emit-package torchvision --no-emit-package torchaudio --no-emit-package triton --no-emit-package cuda-bindings --no-emit-package cuda-pathfinder --no-emit-package cuda-toolkit --no-emit-package cupy-cuda12x --no-emit-package nvidia-cublas --no-emit-package nvidia-cuda-cccl --no-emit-package nvidia-cuda-cupti --no-emit-package nvidia-cuda-nvrtc --no-emit-package nvidia-cuda-runtime --no-emit-package nvidia-cudnn --no-emit-package nvidia-cufft --no-emit-package nvidia-cufile --no-emit-package nvidia-curand --no-emit-package nvidia-cusolver --no-emit-package nvidia-cusparse --no-emit-package nvidia-cusparselt --no-emit-package nvidia-nccl --no-emit-package nvidia-nvjitlink --no-emit-package nvidia-nvshmem --no-emit-package nvidia-nvtx --no-emit-package nvidia-cublas-cu12 --no-emit-package nvidia-cuda-cupti-cu12 --no-emit-package nvidia-cuda-nvrtc-cu12 --no-emit-package nvidia-cuda-runtime-cu12 --no-emit-package nvidia-cudnn-cu12 --no-emit-package nvidia-cufft-cu12 --no-emit-package nvidia-cufile-cu12 --no-emit-package nvidia-curand-cu12 --no-emit-package nvidia-cusolver-cu12 --no-emit-package nvidia-cusparse-cu12 --no-emit-package nvidia-cusparselt-cu12 --no-emit-package nvidia-nccl-cu12 --no-emit-package nvidia-nvjitlink-cu12 --no-emit-package nvidia-nvshmem-cu12 --no-emit-package nvidia-nvtx-cu12 --no-emit-package nvidia-cublas-cu13 --no-emit-package nvidia-cuda-cupti-cu13 --no-emit-package nvidia-cuda-nvrtc-cu13 --no-emit-package nvidia-cuda-runtime-cu13 --no-emit-package nvidia-cudnn-cu13 --no-emit-package nvidia-cufft-cu13 --no-emit-package nvidia-cufile-cu13 --no-emit-package nvidia-curand-cu13 --no-emit-package nvidia-cusolver-cu13 --no-emit-package nvidia-cusparse-cu13 --no-emit-package nvidia-cusparselt-cu13 --no-emit-package nvidia-nccl-cu13 --no-emit-package nvidia-nvjitlink-cu13 --no-emit-package nvidia-nvshmem-cu13 --no-emit-package nvidia-nvtx-cu13
+>>> removed from requirements/test/rocm.txt: # via torch-abi-audit
+>>> removed from requirements/test/rocm.txt: #   vector-quantize-pytorch
+>>> removed from requirements/test/rocm.txt: # via vector-quantize-pytorch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: # via open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: #   torchvision
+>>> removed from requirements/test/rocm.txt: open-clip-torch==2.32.0 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:0220bc111162527eb738c1fe20dbfd6ea45dfe44726b54a4de18d3945d8f2f00 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:80b35b43e37afc2b6173aa5ab0ad68744ab3a3211e624f72dfe743a162707637
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: #   torchvision
+>>> removed from requirements/test/rocm.txt: # via torch-abi-audit
+>>> removed from requirements/test/rocm.txt: #   open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: segmentation-models-pytorch==0.5.0 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:c34e09047771aa4dd8878b4f899e8125700cd1f8f7db16e58c37204154151a05 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:cabba8aced6ef7bdcd6288dd9e1dc2840848aa819d539c455bd07aeceb2fdf96
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: #   open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: torch-abi-audit==0.0.1 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:2024a9cde3cb6c3794b82030da7768fae23735ab214fa6eccc791495e2b73594 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:adc0e46217c924841ad1f0d0debdc111d170185bedba2e150a8a59c4d80b8f08
+>>> removed from requirements/test/rocm.txt: #   open-clip-torch
+>>> removed from requirements/test/rocm.txt: #   segmentation-models-pytorch
+>>> removed from requirements/test/rocm.txt: #   torch
+>>> removed from requirements/test/rocm.txt: vector-quantize-pytorch==1.28.0 \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:c182d4400f4c65f97349efb3c2547850b5f9304032ed13c575be207a89354f7e \
+>>> removed from requirements/test/rocm.txt: --hash=sha256:f04fcfcecffa9a250a4663474a799cfc7a7901d87899e519ea80814d94425046
+>>> removed from requirements/test/rocm.txt: # torch
+>>> removed from requirements/test/rocm.txt: # torchvision
+>>> removed from requirements/test/rocm.txt: # torchaudio
+>>> removed from requirements/test/cuda.in: torchcodec >= 0.16 # required for torchcodec video and image backend tests
+>>> removed from requirements/test/cuda.in: vector_quantize_pytorch # required for minicpmo_26 test
+>>> removed from requirements/test/cuda.in: torch==2.14.0
+>>> removed from requirements/test/cuda.in: torchaudio==2.11.1
+>>> removed from requirements/test/cuda.in: torchvision==0.29.2
+>>> removed from requirements/test/cuda.in: open_clip_torch==2.32.0 # Required for nemotron_vl test, Nemotron Parse in test_common.py
+>>> removed from requirements/test/cuda.in: torch-abi-audit # CI check for PyTorch stable ABI compliance
+>>> removed from requirements/test/cuda.in: # terratorch is temporarily disabled while PyPI has the `lightning` package
+>>> removed from requirements/test/cuda.in: # in `quarantined` status (every published terratorch version transitively
+>>> removed from requirements/test/cuda.in: # terratorch >= 1.2.2 # Required for Prithvi tests
+>>> removed from requirements/test/cuda.in: segmentation-models-pytorch > 0.4.0 # Required for Prithvi tests
+>>> removed from requirements/test/cuda.in: # torch/torchvision/compressed-tensors/ray/lm-eval).
+>>> removed from requirements/test/quantization_deps.in: # - torchao: transformers imports it whenever it is installed, and torchao checks the
+>>> removed from requirements/test/quantization_deps.in: torchao==0.18.0
+>>> removed from requirements/test/xpu.in: open_clip_torch==2.32.0 # Required for nemotron_vl test, Nemotron Parse in test_common.py
+>>> removed from requirements/test/rocm.in: vector_quantize_pytorch # required for minicpmo_26 test
+>>> removed from requirements/test/rocm.in: open_clip_torch==2.32.0 # Required for nemotron_vl test, Nemotron Parse in test_common.py
+>>> removed from requirements/test/rocm.in: torch-abi-audit==0.0.1 # CI check for PyTorch stable ABI compliance
+>>> removed from requirements/test/rocm.in: # terratorch is temporarily disabled while PyPI has the `lightning` package
+>>> removed from requirements/test/rocm.in: # in `quarantined` status (every published terratorch version transitively
+>>> removed from requirements/test/rocm.in: # terratorch>=1.2.2
+>>> removed from requirements/test/rocm.in: segmentation-models-pytorch>0.4.0 # Required for Prithvi tests
+>>> removed from requirements/test/rocm.in: # torchgeo also pulled in `lightning` transitively; disabled for the same
+>>> removed from requirements/test/rocm.in: # quarantine reason as terratorch above. Restore once the quarantine clears.
+>>> removed from requirements/test/rocm.in: # torchgeo==0.7.0
+>>> removed from pyproject.toml: "torch == 2.14.0",
+>>> removed from pyproject.toml: # Platform implementations and CUDA-specific weight transfer use torch.cuda directly.
+>>> removed from pyproject.toml: # Wraps the torch.cuda synchronization APIs.
+>>> removed from pyproject.toml: "torch.cuda.current_device".msg = "Use torch.accelerator.current_device_index()."
+>>> removed from pyproject.toml: "torch.cuda.device".msg = "Use torch.accelerator.device_index()."
+>>> removed from pyproject.toml: "torch.cuda.device_count".msg = "Use torch.accelerator.device_count()."
+>>> removed from pyproject.toml: "torch.cuda.empty_cache".msg = "Use torch.accelerator.empty_cache()."
+>>> removed from pyproject.toml: "torch.cuda.manual_seed".msg = "Use set_random_seed()."
+>>> removed from pyproject.toml: "torch.cuda.manual_seed_all".msg = "Use set_random_seed()."
+>>> removed from pyproject.toml: "torch.cuda.max_memory_allocated".msg = "Use torch.accelerator.max_memory_allocated()."
+>>> removed from pyproject.toml: "torch.cuda.max_memory_reserved".msg = "Use torch.accelerator.max_memory_reserved()."
+>>> removed from pyproject.toml: "torch.cuda.mem_get_info".msg = "Use torch.accelerator.get_memory_info()."
+>>> removed from pyproject.toml: "torch.cuda.memory_allocated".msg = "Use torch.accelerator.memory_allocated()."
+>>> removed from pyproject.toml: "torch.cuda.memory_reserved".msg = "Use torch.accelerator.memory_reserved()."
+>>> removed from pyproject.toml: "torch.cuda.memory_stats".msg = "Use torch.accelerator.memory_stats()."
+>>> removed from pyproject.toml: "torch.cuda.reset_peak_memory_stats".msg = "Use torch.accelerator.reset_peak_memory_stats()."
+>>> removed from pyproject.toml: "torch.cuda.set_device".msg = "Use torch.accelerator.set_device_index()."
+>>> removed from pyproject.toml: "torch.cuda.synchronize".msg = "Use torch.accelerator.synchronize()."
+>>> removed from pyproject.toml: no-build-isolation-package = ["torch"]
++ command -v uv
++ PIP='python3 -m pip'
++ python3 -m pip install -r requirements/build/cuda.txt
+Requirement already satisfied: cmake>=3.26.1 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 2)) (3.31.6)
+Requirement already satisfied: ninja in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 3)) (1.13.0)
+Requirement already satisfied: packaging>=24.2 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 4)) (26.2)
+Requirement already satisfied: setuptools<81.0.0,>=78.1.1 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 5)) (80.10.2)
+Requirement already satisfied: setuptools-scm>=8 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 6)) (10.3.4)
+Requirement already satisfied: setuptools-rust>=1.9.0 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 7)) (1.13.0)
+Requirement already satisfied: wheel in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 8)) (0.48.0)
+Requirement already satisfied: jinja2>=3.1.6 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 9)) (3.1.6)
+Requirement already satisfied: regex in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 10)) (2026.7.19)
+Requirement already satisfied: build in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 11)) (1.6.1)
+Requirement already satisfied: protobuf!=6.30.*,!=6.31.*,!=6.32.*,!=6.33.0.*,!=6.33.1.*,!=6.33.2.*,!=6.33.3.*,!=6.33.4.*,>=5.29.6 in /usr/local/lib/python3.12/dist-packages (from -r requirements/build/cuda.txt (line 12)) (6.33.6)
+Requirement already satisfied: vcs-versioning<3,>=2.5.0.dev0 in /usr/local/lib/python3.12/dist-packages (from setuptools-scm>=8->-r requirements/build/cuda.txt (line 6)) (2.6.0)
+Requirement already satisfied: semantic_version<3,>=2.8.2 in /usr/local/lib/python3.12/dist-packages (from setuptools-rust>=1.9.0->-r requirements/build/cuda.txt (line 7)) (2.10.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /usr/local/lib/python3.12/dist-packages (from jinja2>=3.1.6->-r requirements/build/cuda.txt (line 9)) (3.0.3)
+Requirement already satisfied: pyproject_hooks in /usr/local/lib/python3.12/dist-packages (from build->-r requirements/build/cuda.txt (line 11)) (1.3.3)
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ python3 -m pip install --no-build-isolation -e . -v
++ tail -n 200
+        |                                                                                                        ^~~~~~~
+  [472/475] Building CUDA object vllm-flash-attn/CMakeFiles/_vllm_fa3_C.dir/hopper/instantiations/flash_fwd_hdim192_128_e4m3_split_sm90.cu.o
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb0ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb0ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb0ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:599:33: warning: ‘long4’ is deprecated: use long4_16a or long4_32a [-Wdeprecated-declarations]
+    599 | struct alignment_of<long4> {
+        |                                 ^
+  In file included from /usr/local/cuda/include/driver_types.h:61,
+                   from /usr/local/cuda/include/builtin_types.h:59,
+                   from /usr/local/cuda/include/crt/host_runtime.h:58,
+                   from /usr/lib/gcc/aarch64-linux-gnu/13/include/stddef.h:218:
+  /usr/local/cuda/include/vector_types.h:535:98: note: declared here
+    535 | typedef __device_builtin__ struct long4 __VECTOR_TYPE_DEPRECATED__("use long4_16a or long4_32a") long4;
+        |                                                                                                  ^~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:603:33: warning: ‘ulong4’ is deprecated: use ulong4_16a or ulong4_32a [-Wdeprecated-declarations]
+    603 | struct alignment_of<ulong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:536:101: note: declared here
+    536 | typedef __device_builtin__ struct ulong4 __VECTOR_TYPE_DEPRECATED__("use ulong4_16a or ulong4_32a") ulong4;
+        |                                                                                                     ^~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:619:33: warning: ‘longlong4’ is deprecated: use longlong4_16a or longlong4_32a [-Wdeprecated-declarations]
+    619 | struct alignment_of<longlong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:553:110: note: declared here
+    553 | typedef __device_builtin__ struct longlong4 __VECTOR_TYPE_DEPRECATED__("use longlong4_16a or longlong4_32a") longlong4;
+        |                                                                                                              ^~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:623:33: warning: ‘ulonglong4’ is deprecated: use ulonglong4_16a or ulonglong4_32a [-Wdeprecated-declarations]
+    623 | struct alignment_of<ulonglong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:554:113: note: declared here
+    554 | typedef __device_builtin__ struct ulonglong4 __VECTOR_TYPE_DEPRECATED__("use ulonglong4_16a or ulonglong4_32a") ulonglong4;
+        |                                                                                                                 ^~~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:627:33: warning: ‘double4’ is deprecated: use double4_16a or double4_32a [-Wdeprecated-declarations]
+    627 | struct alignment_of<double4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:564:104: note: declared here
+    564 | typedef __device_builtin__ struct double4 __VECTOR_TYPE_DEPRECATED__("use double4_16a or double4_32a") double4;
+        |                                                                                                        ^~~~~~~
+  [473/475] Building CUDA object vllm-flash-attn/CMakeFiles/_vllm_fa3_C.dir/hopper/instantiations/flash_fwd_hdim192_128_e4m3_split_softcap_sm90.cu.o
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEENS7_ILi96EEENS7_ILi192EEEEEELi128ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb1ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SA_SB_EEES9_SH_SG_Li256ELb1ELb1ELb1ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi96ELi256ELi128ELb1ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:599:33: warning: ‘long4’ is deprecated: use long4_16a or long4_32a [-Wdeprecated-declarations]
+    599 | struct alignment_of<long4> {
+        |                                 ^
+  In file included from /usr/local/cuda/include/driver_types.h:61,
+                   from /usr/local/cuda/include/builtin_types.h:59,
+                   from /usr/local/cuda/include/crt/host_runtime.h:58,
+                   from /usr/lib/gcc/aarch64-linux-gnu/13/include/stddef.h:218:
+  /usr/local/cuda/include/vector_types.h:535:98: note: declared here
+    535 | typedef __device_builtin__ struct long4 __VECTOR_TYPE_DEPRECATED__("use long4_16a or long4_32a") long4;
+        |                                                                                                  ^~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:603:33: warning: ‘ulong4’ is deprecated: use ulong4_16a or ulong4_32a [-Wdeprecated-declarations]
+    603 | struct alignment_of<ulong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:536:101: note: declared here
+    536 | typedef __device_builtin__ struct ulong4 __VECTOR_TYPE_DEPRECATED__("use ulong4_16a or ulong4_32a") ulong4;
+        |                                                                                                     ^~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:619:33: warning: ‘longlong4’ is deprecated: use longlong4_16a or longlong4_32a [-Wdeprecated-declarations]
+    619 | struct alignment_of<longlong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:553:110: note: declared here
+    553 | typedef __device_builtin__ struct longlong4 __VECTOR_TYPE_DEPRECATED__("use longlong4_16a or longlong4_32a") longlong4;
+        |                                                                                                              ^~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:623:33: warning: ‘ulonglong4’ is deprecated: use ulonglong4_16a or ulonglong4_32a [-Wdeprecated-declarations]
+    623 | struct alignment_of<ulonglong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:554:113: note: declared here
+    554 | typedef __device_builtin__ struct ulonglong4 __VECTOR_TYPE_DEPRECATED__("use ulonglong4_16a or ulonglong4_32a") ulonglong4;
+        |                                                                                                                 ^~~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:627:33: warning: ‘double4’ is deprecated: use double4_16a or double4_32a [-Wdeprecated-declarations]
+    627 | struct alignment_of<double4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:564:104: note: declared here
+    564 | typedef __device_builtin__ struct double4 __VECTOR_TYPE_DEPRECATED__("use double4_16a or double4_32a") double4;
+        |                                                                                                        ^~~~~~~
+  [474/475] Building CUDA object vllm-flash-attn/CMakeFiles/_vllm_fa3_C.dir/hopper/instantiations/flash_fwd_hdim96_e4m3_softcap_packgqa_sm90.cu.o
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi4EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi4EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi8EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi8EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi16EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi16EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb0ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi4EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi4EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi8EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi8EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb0ELb1ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi16EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi16EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi1EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi1EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi4EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi4EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi8EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi8EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  ptxas info    : (C7514) Potential Performance Loss: wgmma.mma_async instructions are serialized due to non wgmma instructions reading accumulator registers of  a wgmma between start and end of the pipeline stage in the function '_ZN7cutlass13device_kernelIN5flash20enable_sm90_or_laterINS1_16FlashAttnFwdSm90INS1_25CollectiveMainloopFwdSm90ILi2EN4cute5tupleIJNS5_1CILi1EEES8_S8_EEENS6_IJNS7_ILi128EEESA_NS7_ILi96EEEEEELi96ENS_12float_e4m3_tEfNS_4arch4Sm90ELb1ELb0ELb1ELb1ELb0ELb0ELb0ELb0ELb1ELb1ELb1ELb0ELb0ENS_10bfloat16_tELi16EEENS1_21CollectiveEpilogueFwdINS6_IJSA_SB_SA_EEES9_SG_SF_Li256ELb1ELb1ELb0ELb1ELi16EEENS1_36VarlenDynamicPersistentTileSchedulerILi128ELi128ELi256ELi128ELb0ELb1ELb1ELb1ELb0ELb1EEEEEEEEEvNT_6ParamsE' in line 0
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:599:33: warning: ‘long4’ is deprecated: use long4_16a or long4_32a [-Wdeprecated-declarations]
+    599 | struct alignment_of<long4> {
+        |                                 ^
+  In file included from /usr/local/cuda/include/driver_types.h:61,
+                   from /usr/local/cuda/include/builtin_types.h:59,
+                   from /usr/local/cuda/include/crt/host_runtime.h:58,
+                   from /usr/lib/gcc/aarch64-linux-gnu/13/include/stddef.h:218:
+  /usr/local/cuda/include/vector_types.h:535:98: note: declared here
+    535 | typedef __device_builtin__ struct long4 __VECTOR_TYPE_DEPRECATED__("use long4_16a or long4_32a") long4;
+        |                                                                                                  ^~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:603:33: warning: ‘ulong4’ is deprecated: use ulong4_16a or ulong4_32a [-Wdeprecated-declarations]
+    603 | struct alignment_of<ulong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:536:101: note: declared here
+    536 | typedef __device_builtin__ struct ulong4 __VECTOR_TYPE_DEPRECATED__("use ulong4_16a or ulong4_32a") ulong4;
+        |                                                                                                     ^~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:619:33: warning: ‘longlong4’ is deprecated: use longlong4_16a or longlong4_32a [-Wdeprecated-declarations]
+    619 | struct alignment_of<longlong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:553:110: note: declared here
+    553 | typedef __device_builtin__ struct longlong4 __VECTOR_TYPE_DEPRECATED__("use longlong4_16a or longlong4_32a") longlong4;
+        |                                                                                                              ^~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:623:33: warning: ‘ulonglong4’ is deprecated: use ulonglong4_16a or ulonglong4_32a [-Wdeprecated-declarations]
+    623 | struct alignment_of<ulonglong4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:554:113: note: declared here
+    554 | typedef __device_builtin__ struct ulonglong4 __VECTOR_TYPE_DEPRECATED__("use ulonglong4_16a or ulonglong4_32a") ulonglong4;
+        |                                                                                                                 ^~~~~~~~~~
+  /workspace/moeoffloadexperimenttest/vllm2/vllm/.deps/vllm-flash-attn-src/csrc/cutlass/include/cutlass/platform/platform.h:627:33: warning: ‘double4’ is deprecated: use double4_16a or double4_32a [-Wdeprecated-declarations]
+    627 | struct alignment_of<double4> {
+        |                                 ^
+  /usr/local/cuda/include/vector_types.h:564:104: note: declared here
+    564 | typedef __device_builtin__ struct double4 __VECTOR_TYPE_DEPRECATED__("use double4_16a or double4_32a") double4;
+        |                                                                                                        ^~~~~~~
+  ninja: build stopped: subcommand failed.
+  Traceback (most recent call last):
+    File "/usr/local/lib/python3.12/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 389, in <module>
+      main()
+    File "/usr/local/lib/python3.12/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 373, in main
+      json_out["return_val"] = hook(**hook_input["kwargs"])
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 303, in build_editable
+      return hook(wheel_directory, config_settings, metadata_directory)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/build_meta.py", line 472, in build_editable
+      return self._build_with_temp_dir(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/build_meta.py", line 408, in _build_with_temp_dir
+      self.run_setup()
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/build_meta.py", line 317, in run_setup
+      exec(code, locals())
+    File "<string>", line 1737, in <module>
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/__init__.py", line 117, in setup
+      return distutils.core.setup(**attrs)  # type: ignore[return-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/core.py", line 186, in setup
+      return run_commands(dist)
+             ^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/core.py", line 202, in run_commands
+      dist.run_commands()
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/dist.py", line 1002, in run_commands
+      self.run_command(cmd)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/dist.py", line 1107, in run_command
+      super().run_command(command)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/dist.py", line 1021, in run_command
+      cmd_obj.run()
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/command/editable_wheel.py", line 140, in run
+      self._create_wheel_file(bdist_wheel)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/command/editable_wheel.py", line 350, in _create_wheel_file
+      files, mapping = self._run_build_commands(dist_name, unpacked, lib, tmp)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/command/editable_wheel.py", line 273, in _run_build_commands
+      self._run_build_subcommands()
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/command/editable_wheel.py", line 300, in _run_build_subcommands
+      self.run_command(name)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/cmd.py", line 357, in run_command
+      self.distribution.run_command(command)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/dist.py", line 1107, in run_command
+      super().run_command(command)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/dist.py", line 1021, in run_command
+      cmd_obj.run()
+    File "/usr/local/lib/python3.12/dist-packages/setuptools_rust/setuptools_ext.py", line 177, in run
+      super().run()
+    File "<string>", line 403, in run
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/command/build_ext.py", line 97, in run
+      _build_ext.run(self)
+    File "/usr/local/lib/python3.12/dist-packages/setuptools/_distutils/command/build_ext.py", line 368, in run
+      self.build_extensions()
+    File "<string>", line 372, in build_extensions
+    File "/usr/lib/python3.12/subprocess.py", line 413, in check_call
+      raise CalledProcessError(retcode, cmd)
+  subprocess.CalledProcessError: Command '['cmake', '--build', '.', '-j=32', '--target=cumem_allocator', '--target=triton_kernels', '--target=spinloop', '--target=fs_io_C', '--target=_vllm_fa2_C', '--target=_vllm_fa3_C', '--target=_vllm_fa4_cutedsl_C', '--target=_flashmla_C', '--target=_flashmla_extension_C', '--target=_deepselect_C', '--target=_flashkda_C', '--target=_deep_gemm_C', '--target=fmha_sm100', '--target=tml_fa4', '--target=_C_stable_libtorch', '--target=_moe_C_stable_libtorch']' returned non-zero exit status 1.
+  An error occurred when building editable wheel for vllm.
+  See debugging tips in: https://setuptools.pypa.io/en/latest/userguide/development_mode.html#debugging-tips
+  error: subprocess-exited-with-error
+  
+  × Building editable for vllm (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> No available output.
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  full command: /usr/bin/python3 /usr/local/lib/python3.12/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py build_editable /tmp/tmpwn1o2jfd
+  cwd: /workspace/moeoffloadexperimenttest/vllm2/vllm
+  Building editable for vllm (pyproject.toml): finished with status 'error'
+  ERROR: Failed building editable for vllm
+Failed to build vllm
+error: failed-wheel-build-for-install
+
+× Failed to build installable wheels for some pyproject.toml based projects
+╰─> vllm
++ rc=1
++ echo BUILD_EXIT=1
+BUILD_EXIT=1
++ git -C /workspace/moeoffloadexperimenttest/vllm2/vllm checkout -- requirements pyproject.toml
++ python3 -
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+ModuleNotFoundError: No module named 'vllm._C'
++ echo SMOKE_EXIT=1
+SMOKE_EXIT=1
