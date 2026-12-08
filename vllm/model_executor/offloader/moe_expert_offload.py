@@ -44,16 +44,16 @@ class MoeExpertOffload:
         self.gpu_experts: dict[int, frozenset[int]] | None = None
         self.layout: tuple | None = None
         self.nodes: numa_memory.NumaNodes | None = None
-        self.layers: dict[int, tuple[nn.Module, list[bool]]] = {}
+        self.layers: dict[int, tuple[nn.Module, str, list[bool]]] = {}
 
-    def place(self, module: nn.Module) -> None:
+    def place(self, module: nn.Module, prefix: str = "") -> None:
         from vllm.model_executor.layers.fused_moe.routed_experts import RoutedExperts
 
-        for m in module.modules():
+        for name, m in module.named_modules():
             if isinstance(m, RoutedExperts):
-                self._place_layer(m)
+                self._place_layer(m, f"{prefix}{name}")
 
-    def _expert_params(self, experts: nn.Module) -> dict[str, nn.Parameter]:
+    def _expert_params(self, experts: nn.Module, path: str) -> dict[str, nn.Parameter]:
         """Expert-major weights large enough to place per expert (scales and
         biases smaller than a page stay in GPU memory)."""
         from vllm.model_executor.utils import kernel_parameters
@@ -67,10 +67,10 @@ class MoeExpertOffload:
             and p.shape[0] in slots
             and (slab := numa_memory.expert_slab_bytes(p)) is not None
             and slab >= numa_memory.PAGE_SIZE
-            and self.targets(f"{experts.layer_name}.{name}")
+            and self.targets(f"{path}.{name}")
         }
 
-    def _slot_expert_ids(self, experts: nn.Module) -> list[int | None]:
+    def _slot_expert_ids(self, experts: nn.Module, num_slots: int) -> list[int | None]:
         """Global expert id of each local slot; None for fused shared experts,
         which every token uses and which therefore stay in GPU memory."""
         expert_map = experts.expert_map
@@ -79,7 +79,6 @@ class MoeExpertOffload:
             for global_id, local_id in enumerate(expert_map.tolist()):
                 if local_id >= 0:
                     ids[local_id] = global_id
-        num_slots = max(p.shape[0] for p in self._expert_params(experts).values())
         return ids + [None] * (num_slots - len(ids))
 
     def _plan(self, experts: nn.Module, params: dict[str, nn.Parameter]) -> None:
@@ -90,7 +89,10 @@ class MoeExpertOffload:
                     f"{self.counts_path}: layer {layer} expert ids {bad} >= "
                     f"the model's {num_experts} experts"
                 )
-        local_ids = [e for e in self._slot_expert_ids(experts) if e is not None]
+        num_slots = max(p.shape[0] for p in params.values())
+        local_ids = [
+            e for e in self._slot_expert_ids(experts, num_slots) if e is not None
+        ]
         expert_bytes = sum(
             numa_memory.expert_slab_bytes(p) or 0 for p in params.values()
         )
@@ -115,7 +117,7 @@ class MoeExpertOffload:
             sorted(params),
         )
 
-    def _place_layer(self, experts: nn.Module) -> None:
+    def _place_layer(self, experts: nn.Module, path: str) -> None:
         from vllm.model_executor.models.utils import extract_layer_index
 
         layer = extract_layer_index(experts.layer_name)
@@ -125,7 +127,7 @@ class MoeExpertOffload:
                 "Layer ids are transformer block indices, as in "
                 "--enable-return-routed-experts, not indices among MoE layers."
             )
-        params = self._expert_params(experts)
+        params = self._expert_params(experts, path)
         if not params:
             raise ValueError(
                 f"{experts.layer_name}: no expert weight to place: each is smaller "
@@ -150,14 +152,16 @@ class MoeExpertOffload:
             )
         assert self.gpu_experts is not None and self.nodes is not None
         gpu = self.gpu_experts[layer]
-        on_gpu = [e is None or e in gpu for e in self._slot_expert_ids(experts)]
+        num_slots = max(p.shape[0] for p in params.values())
+        slot_ids = self._slot_expert_ids(experts, num_slots)
+        on_gpu = [e is None or e in gpu for e in slot_ids]
         for p in params.values():
             # Uninitialized like `p` (zero-filled); loading writes every expert.
             p.data = numa_memory.alloc_placed(
                 p.shape, p.stride(), p.dtype, on_gpu, self.nodes, p.device.index
             )
             p._vllm_is_uva_offloaded = True
-        self.layers[layer] = (experts, on_gpu)
+        self.layers[layer] = (experts, path, on_gpu)
 
     def finalize(self) -> None:
         """Check, after weight processing, that every layer of the counts file
@@ -171,9 +175,9 @@ class MoeExpertOffload:
         assert self.gpu_experts is not None
         totals = {"gpu": 0, "cpu": 0, "moved": 0, "requested": 0}
         lines = []
-        for layer, (experts, on_gpu) in sorted(self.layers.items()):
+        for layer, (experts, path, on_gpu) in sorted(self.layers.items()):
             gpu_bytes = cpu_bytes = 0
-            for name, p in self._expert_params(experts).items():
+            for name, p in self._expert_params(experts, path).items():
                 if not numa_memory.is_placed(p):
                     method = type(experts.quant_method).__name__
                     raise RuntimeError(

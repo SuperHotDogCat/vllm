@@ -101,7 +101,7 @@ class UVAOffloader(BaseOffloader):
     def _maybe_offload_to_cpu(self, module: nn.Module, prefix: str = "") -> nn.Module:
         """Offload module parameters to CPU using UVA if budget allows."""
         if self.moe_offload is not None:
-            self.moe_offload.place(module)
+            self.moe_offload.place(module, prefix)
             return module
         if (params := next(module.parameters(), None)) is None:
             return module
