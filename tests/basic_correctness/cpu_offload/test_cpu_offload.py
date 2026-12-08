@@ -64,6 +64,26 @@ def test_uva_offloader_skips_meta_weights():
     assert layer.weight.is_meta and offloader.cpu_offload_bytes == 0
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+@pytest.mark.parametrize("disable_uva", [False, True])
+def test_uva_offloader_keeps_repacked_weights_offloaded(monkeypatch, disable_uva):
+    """A weight repacked with another layout after loading stays offloaded."""
+    from vllm.model_executor.utils import replace_parameter
+
+    monkeypatch.setattr(envs, "VLLM_WEIGHT_OFFLOADING_DISABLE_UVA", disable_uva)
+    offloader = UVAOffloader(cpu_offload_max_bytes=1 << 30)
+    layer = nn.Linear(8, 8, bias=False, device="cuda")
+    offloader.wrap_modules(iter([layer]))
+    offloaded = layer.weight.device
+    allocated = torch.accelerator.memory_allocated()
+
+    replace_parameter(layer, "weight", torch.arange(128.0, device="cuda").view(4, 32))
+
+    assert layer.weight.device == offloaded
+    assert torch.equal(layer.weight.cpu(), torch.arange(128.0).view(4, 32))
+    assert torch.accelerator.memory_allocated() == allocated  # no GPU copy kept
+
+
 @pytest.mark.parametrize(
     ("offload_kwargs", "offloader_type"),
     [

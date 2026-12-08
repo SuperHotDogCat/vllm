@@ -129,6 +129,29 @@ def test_replace_parameter_keeps_object_by_default(
     assert layer.weight.untyped_storage().nbytes() >= 4 * 4 * 4
 
 
+@pytest.mark.parametrize("rows", [4, 2, 8], ids=["equal", "smaller", "larger"])
+def test_replace_parameter_reoffloads_result(rows: int) -> None:
+    """An offloaded parameter hands every result to its offload hook, so a
+    result copied into its storage with another layout is offloaded again."""
+    layer = torch.nn.Module()
+    layer.register_parameter("weight", torch.nn.Parameter(torch.zeros(4, 4)))
+    seen = []
+
+    def reoffload(t: torch.Tensor) -> torch.Tensor:
+        seen.append(t.data_ptr())
+        return t.clone()
+
+    layer.weight._vllm_reoffload = reoffload
+    old_data_ptr = layer.weight.data_ptr()
+    new_data = torch.ones(rows, 2, 2)
+
+    replace_parameter(layer, "weight", new_data)
+
+    assert torch.equal(layer.weight.data, new_data)
+    assert seen == [old_data_ptr if rows <= 4 else new_data.data_ptr()]
+    assert layer.weight.data_ptr() not in (old_data_ptr, new_data.data_ptr())
+
+
 def test_replace_parameter_online_quantization_frees_source() -> None:
     layer = torch.nn.Module()
     layer.quant_method = type("Online", (), {"uses_meta_device": True})()
