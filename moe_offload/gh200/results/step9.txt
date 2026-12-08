@@ -1,0 +1,50 @@
+2026-12-08T13:06:36+09:00
+gh1
+ab91fc6 [Misc] MoE offload plan: RT3-RT8, D12-D14
+ M moe_offload/gh200/collect_counts.py
+model /workspace/master-research/moe_measurement/Qwen3.5-122B-A10B-FP8, GB=60
+==== collect routing counts (under whole-tensor offload) ====
+exit=0
+256 doc chunks from /workspace/moeoffloadexperimenttest/vllm2/vllm/docs
+(MainProcess pid=3452938) WARNING 12-08 13:06:49 [arg_utils.py:2049] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_q122_calib.json: 128 prompts, 814280 token-layer visits/layer; mean share of top 25/50/75% experts 0.637/0.839/0.948
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_q122_eval.json: 128 prompts, 820776 token-layer visits/layer; mean share of top 25/50/75% experts 0.635/0.839/0.948
+wrote /workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_q122_e2e.json: 32 prompts, 35952 token-layer visits/layer; mean share of top 25/50/75% experts 0.605/0.840/0.959
+GPU hit rate of the placement from counts_calib (rows: policy, GPU fraction)
+policy     frac  calib  eval   e2e    | e2e oracle (own counts)
+global     0.25  0.639  0.636  0.305  | 0.606
+global     0.50  0.854  0.852  0.556  | 0.846
+global     0.75  0.973  0.971  0.804  | 0.972
+per-layer  0.25  0.637  0.634  0.306  | 0.605
+per-layer  0.50  0.839  0.837  0.569  | 0.840
+per-layer  0.75  0.948  0.947  0.816  | 0.959
+---- uva: {"gpu_memory_utilization": 0.85, "language_model_only": true, "max_num_seqs": 128, "cpu_offload_gb": 60, "cpu_offload_params": ["routed_experts"]}
+exit=0
+(MainProcess pid=3453524) INFO 12-08 13:10:36 [uva.py:83] Total CPU offloaded parameters: 60.01
+(MainProcess pid=3453524) INFO 12-08 13:10:58 [model_runner.py:464] Model loading took 55.29 GiB memory and 33.009276 seconds
+(MainProcess pid=3453524) INFO 12-08 13:11:21 [kv_cache_utils.py:1218] GPU KV cache size: 154,530 tokens, Maximum concurrency for 4,096 tokens per request: 37.73x
+---- moe: {"gpu_memory_utilization": 0.85, "language_model_only": true, "max_num_seqs": 128, "cpu_offload_gb": 60, "cpu_offload_moe_counts": "/workspace/moeoffloadexperimenttest/vllm2/vllm/moe_offload/gh200/results/counts_q122_calib.json"}
+exit=0
+(MainProcess pid=3454036) INFO 12-08 13:12:10 [model_executor/offloader/moe_expert_offload.py:107] MoE expert offload: global policy keeps 5461 of 12288 (layer, expert) pairs in GPU memory (NUMA node 1), the rest on NUMA node 0; 9437184 B per expert over ['w13_weight', 'w2_weight']
+(MainProcess pid=3454036) INFO 12-08 13:12:58 [v1/worker/gpu/model_runner.py:464] Model loading took 7.3 GiB memory and 48.093882 seconds
+(MainProcess pid=3454036) INFO 12-08 13:12:59 [model_executor/offloader/moe_expert_offload.py:221] MoE expert offload placed 50.84 GiB in GPU memory and 57.16 GiB in CPU memory; weighted GPU hit rate 0.8158; placement granularity 2097152 B (UVM block), shared blocks go to the GPU (GPU bytes +3050307
+(MainProcess pid=3454036) INFO 12-08 13:13:21 [v1/core/kv_cache_utils.py:1218] GPU KV cache size: 134,050 tokens, Maximum concurrency for 4,096 tokens per request: 32.73x
+==== compare: whole-tensor UVA (as reference) vs MoE offload ====
+PASS greedy texts identical (offload off vs on)
+perplexity off 2.678066 on 2.678066 (1653 tokens); max |dlogprob| gen 0 prompt 0
+PASS perplexity identical
+PASS placement plan line found in log
+PASS n_gpu 5461 == pairs - ceil(budget / expert_bytes) = 5461
+PASS per-layer GPU sets logged for 48 layers
+PASS GPU expert sets equal plan_placement.py in every layer (diff: [])
+hit rate logged 0.8158 oracle 0.815755
+PASS page-residency check passed at load
+load_seconds: off 64.2  on 79.1
+peak_gpu_used_during_load_gib: off 82.51  on 82.29
+decode_tok_per_s_bs1: off 83.1  on 121.4
+decode_tok_per_s_bs32: off 250.9  on 470.9
+numa_pages_after_load: off {'0': 1373013, '1': 1}  on {'0': 998544, '1': 832929}
+numa_pages_after_warmup: off {'0': 1373087, '1': 1}  on {'0': 998590, '1': 832929}
+RESULT: ALL PASS
+uva  ppl 2.678066 bs1    83.1 bs32   250.9 load 64.2 s, placed pages after serving None
+moe  ppl 2.678066 bs1   121.4 bs32   470.9 load 79.1 s, placed pages after serving {'pages': 1769472, 'misplaced': 0}

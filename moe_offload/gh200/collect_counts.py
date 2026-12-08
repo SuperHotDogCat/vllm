@@ -39,13 +39,19 @@ def doc_chunks(num: int = 512, chars: int = 3000) -> list[str]:
     return chunks[:num]
 
 
-def add(counts: np.ndarray, outs) -> None:
+def add(counts: np.ndarray, outs) -> int:
+    """Count routed expert ids; returns how many ids were >= the routed expert
+    count (fused shared-expert slots), which are dropped."""
+    dropped = 0
     for o in outs:
         r = o.outputs[0].routed_experts  # [seq_len, num_layers, topk]
         assert r is not None, "no routed_experts: is the option on?"
         for layer in range(r.shape[1]):
             ids = r[:, layer].ravel().astype(np.int64)
-            counts[layer] += np.bincount(ids, minlength=counts.shape[1])
+            keep = ids < counts.shape[1]
+            dropped += int((~keep).sum())
+            counts[layer] += np.bincount(ids[keep], minlength=counts.shape[1])
+    return dropped
 
 
 def to_json(counts: np.ndarray) -> dict:
@@ -62,6 +68,8 @@ def main():
     ap.add_argument("--num-chunks", type=int, default=512)
     ap.add_argument("--chunk-chars", type=int, default=3000)
     ap.add_argument("--max-tokens", type=int, default=128)
+    ap.add_argument("--engine-args", default="{}", help="extra JSON kwargs for LLM()")
+    ap.add_argument("--prefix", default="", help="output names counts_<prefix><set>.json")
     args = ap.parse_args()
     from vllm import LLM, SamplingParams
     from vllm.model_executor.offloader.moe_placement import (
@@ -72,13 +80,9 @@ def main():
     chunks = doc_chunks(args.num_chunks, args.chunk_chars)
     print(f"{len(chunks)} doc chunks from {REPO}/docs")
 
-    llm = LLM(
-        model=args.model,
-        seed=0,
-        max_model_len=4096,
-        gpu_memory_utilization=0.85,
-        enable_return_routed_experts=True,
-    )
+    engine = {"max_model_len": 4096, "gpu_memory_utilization": 0.85}
+    engine |= json.loads(args.engine_args)
+    llm = LLM(model=args.model, seed=0, enable_return_routed_experts=True, **engine)
     num_layers = llm.llm_engine.model_config.get_total_num_hidden_layers()
     num_experts = llm.llm_engine.model_config.get_num_experts()
     greedy = SamplingParams(temperature=0, max_tokens=args.max_tokens)
@@ -91,11 +95,12 @@ def main():
     counts = {}
     for name, (prompts, sp) in sets.items():
         c = np.zeros((num_layers, num_experts), dtype=np.int64)
-        add(c, llm.generate(prompts, sp))
+        if dropped := add(c, llm.generate(prompts, sp)):
+            print(f"{name}: dropped {dropped} ids >= {num_experts} (fused shared expert)")
         counts[name] = {
             layer: {e: float(n) for e, n in enumerate(row)} for layer, row in enumerate(c)
         }
-        path = os.path.join(args.out_dir, f"counts_{name}.json")
+        path = os.path.join(args.out_dir, f"counts_{args.prefix}{name}.json")
         json.dump(to_json(c), open(path, "w"))
         top = np.sort(c, axis=1)[:, ::-1].cumsum(axis=1) / c.sum(axis=1, keepdims=True)
         print(

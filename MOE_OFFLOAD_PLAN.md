@@ -454,3 +454,14 @@ global expert ids; Qwen3-30B-A3B BF16 for tests; no native build (D6' pure Pytho
   (permute slots via expert_map), making the budget exact for any expert size.
   Unit-test FAILs were test bugs: copy_ of pageable memory runs on the copy engine at ~380 GB/s whatever node
   (now a kernel read); cudaMemGetInfo lags freed HBM-node pages (now informational).
+- RT9 (2026-12-08, `results/step9.txt`): **Qwen3.5-122B-A10B-FP8** (118 GiB, does not fit in HBM), GB=60,
+  `language_model_only`, `max_num_seqs` 128 (hybrid model: one Mamba cache block per sequence, 380 fit).
+  Counts on 128 docs chunks collected under whole-tensor offload: top 25/50/75 % experts take 64/84/95 % of
+  traffic; calibration → held-out docs hit rate 0.852 at 50 % GPU (generic e2e prompts 0.556). No fused
+  shared-expert slot (12288 = 48 x 256 pairs, no ids >= 256).
+  Reference = whole-tensor UVA at the same budget. MoE offload vs UVA: greedy texts identical, perplexity
+  2.678066 both (every logprob delta 0), placement = oracle in all 48 layers, 1769472 placed pages, 0 misplaced
+  after serving. Decode on held-out docs prompts: **bs1 121.4 vs 83.1 (+46 %), bs32 470.9 vs 250.9 (+88 %)**.
+  Not exactly equal budgets: block rounding (w2 = 3 MiB) keeps +3.05 GB more on the GPU (57.16 GiB on Grace vs
+  60.01), so MoE offload's KV cache is smaller (134,050 vs 154,530 tokens). An exact comparison would set
+  GB ≈ 63 for MoE offload.
