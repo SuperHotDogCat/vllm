@@ -8,6 +8,7 @@ CPU memory, both in one tensor per weight that the GPU reads in place.
 
 from collections.abc import Callable
 
+import torch
 import torch.nn as nn
 
 from vllm.logger import init_logger
@@ -102,8 +103,7 @@ class MoeExpertOffload:
         self.gpu_experts = select_gpu_experts(
             self.counts, local_ids, num_gpu, self.policy
         )
-        device = next(iter(params.values())).device.index
-        self.nodes = numa_memory.detect_numa_nodes(device)
+        assert self.nodes is not None
         logger.info(
             "MoE expert offload: %s policy keeps %d of %d (layer, expert) pairs "
             "in GPU memory (NUMA node %d), the rest on NUMA node %d; %s B per "
@@ -127,6 +127,9 @@ class MoeExpertOffload:
                 "Layer ids are transformer block indices, as in "
                 "--enable-return-routed-experts, not indices among MoE layers."
             )
+        if self.nodes is None:
+            device = torch.accelerator.current_device_index()
+            self.nodes = numa_memory.detect_numa_nodes(device)
         params = self._expert_params(experts, path)
         if not params:
             raise ValueError(
@@ -165,7 +168,7 @@ class MoeExpertOffload:
 
     def finalize(self) -> None:
         """Check, after weight processing, that every layer of the counts file
-        was placed and every placed page is where the placement says."""
+        was placed and all expert memory is where the placement says."""
         if missing := sorted(set(self.counts) - set(self.layers)):
             raise ValueError(
                 f"{self.counts_path} counts layers {missing} that are not MoE "
@@ -189,6 +192,7 @@ class MoeExpertOffload:
                         "--cpu-offload-moe-counts."
                     )
                 totals["moved"] += numa_memory.rebind(p)
+                numa_memory.register(p)
                 res = numa_memory.residency(p)
                 if res.misplaced:
                     raise RuntimeError(
@@ -216,13 +220,13 @@ class MoeExpertOffload:
         hit_rate = gpu_hit_rate(self.counts, self.gpu_experts)
         logger.info(
             "MoE expert offload placed %s GiB in GPU memory and %s GiB in CPU "
-            "memory; weighted GPU hit rate %s; page size %d B, shared pages go to "
-            "the GPU (GPU bytes %+d vs. requested); %d page runs re-bound after "
-            "weight processing; all pages verified on their NUMA node.\n%s",
+            "memory; weighted GPU hit rate %s; placement granularity %d B (UVM "
+            "block), shared blocks go to the GPU (GPU bytes %+d vs. requested); %d "
+            "runs re-bound after weight processing; all expert memory verified.\n%s",
             format_gib(totals["gpu"]),
             format_gib(totals["cpu"]),
             "n/a" if hit_rate is None else f"{hit_rate:.4f}",
-            numa_memory.PAGE_SIZE,
+            numa_memory.GRANULARITY,
             totals["gpu"] - totals["requested"],
             totals["moved"],
             "\n".join(lines),
