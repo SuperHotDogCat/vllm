@@ -333,6 +333,46 @@ Both reached the same core findings independently:
 - **Guards.** vllm1 detects hidden kernel copies by allocator growth. vllm2 requires every kernel weight to still
   be in placed memory after processing. Both fail loading on a misplaced page.
 
+### 9.4 Assessment: which is better
+
+This assessment was written by the agent that built vllm2, so read it with that bias in mind.
+
+**vllm2 is the better base to continue from, but it is not better on every axis. Two pieces of vllm1 should be
+ported into it.**
+
+Reasons for vllm2:
+1. **Placement that holds during serving.** This decides the question. The feature's whole point is that hot
+   experts stay in HBM. vllm2 found how the driver breaks that (UVM consolidating mixed 2 MiB blocks), fixed it,
+   and showed 0 misplaced pages after serving on every model, up to 1.77 M pages. vllm1's 64 KiB boundaries are
+   exposed to the same mechanism. Its after-generation checks passed, but they were short runs, and vllm2's probe
+   moved pages in 8–10 of 10 repeated reads. A placement that silently drifts loses speed with no error. The
+   load-time check cannot see it.
+2. **Fit with vLLM.** vllm2 is a mode of the existing UVA offloader: same options, same hook, no new config class,
+   no `csrc/` change, about 1000 lines of Python against 1600 lines including 461 of C++. It needs no build, and
+   it is measured against the offload a user would otherwise run. That is the design vLLM's contribution rules
+   ask for (extend an existing mechanism; minimal footprint), and it is cheaper to keep current with upstream.
+3. **Evidence at the scale that matters.** Offload is needed when a model does not fit in HBM. vllm2 verified
+   Qwen3.5-122B-A10B-FP8 (118 GiB), with identical outputs and +46 % / +88 % over whole-tensor offload. vllm1's
+   models all fit in HBM.
+
+Where vllm1 is better:
+1. **Budget precision for small experts.** This is vllm2's largest weakness. For GPTQ int4 30B it offloads only
+   2.03 of 6 GiB requested; vllm1 is exact to 64 KiB. Quantized models, where experts are small, are exactly
+   where this matters.
+2. **Coverage.** vllm1 handles gpt-oss MXFP4 (its triton_kernels storage hook) and has an egm fallback for
+   non-NUMA-mode systems. That fallback is slow (about 90 GB/s), but it works.
+3. **Guards and options.** vllm1's hidden-copy guard (allocator growth during weight processing) catches a class
+   of kernel that vllm2 would only catch if the kernel's weight is a parameter. vllm1 also offers a GPU-side
+   budget and a rounding choice.
+
+Recommended next steps on vllm2:
+- D15: permute each layer's physical expert order through `expert_map`, so GPU experts are contiguous. This keeps
+  the 2 MiB safety and removes the precision loss: one mixed block per tensor at most.
+- Port vllm1's triton_kernels storage hook and hidden-copy guard.
+- Settle the open question by running vllm2's `step6e_probe.py` against vllm1's allocator. If vllm1's 64 KiB
+  placement proves stable under sustained serving, the precision argument would favour vllm1's allocator, and
+  only reason 2 would remain for vllm2.
+
 ## 10. File map
 
 | Path | Contents |
