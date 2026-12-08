@@ -1,0 +1,7 @@
+==== step9 2026-12-08T19:03:06+09:00 host=gh1 commit=f07ca063
+e2e uva exit=0
+(MainProcess pid=3840218) INFO 12-08 19:03:26 [uva.py:68] Total CPU offloaded parameters: 4.82
+(MainProcess pid=3840218) INFO 12-08 19:03:33 [model_runner.py:464] Model loading took 8.42 GiB memory and 9.478659 seconds
+e2e greedy identical 8/8, max |dlogprob| before divergence 0
+ppl off 198.296822 uva 198.296822
+bench base bs8 greedy reproducible across processes: 7 / 8

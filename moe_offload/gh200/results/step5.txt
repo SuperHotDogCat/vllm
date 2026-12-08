@@ -1,0 +1,49 @@
+==== step5 2026-12-08T17:10:42+09:00 host=gh1 commit=f07ca063
+---- probe_register
+---- probe_register exit=0
+REG baseline: before access: misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG baseline: after 20x tma_uint8: data_ok=True misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG baseline: after 20x triton_ptr: data_ok=True misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG unregister_shows_policy: unregister err=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG unregister_shows_policy: re-bound (unregistered) policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG unregister_shows_policy: register err=0 policies={'prefer (many):0': {'N0': 499, 'N1': 514}}
+REG unregister_shows_policy: before access: misplaced=0 policies={'prefer (many):0': {'N0': 499, 'N1': 514}}
+REG unregister_shows_policy: after 20x tma_uint8: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG unregister_shows_policy: after 20x triton_ptr: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG rebind_after_register: mbind on registered range OK
+REG rebind_after_register: before access: misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG rebind_after_register: after 20x tma_uint8: data_ok=True misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG rebind_after_register: after 20x triton_ptr: data_ok=True misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG no_register: unregister err=0
+REG no_register: before access: misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG no_register: after 20x tma_uint8: data_ok=True misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG no_register: triton_ptr raised ValueError: Pointer argument cannot be accessed from Triton (cpu tensor?)
+REG register_readonly: register(flags=8) err=801
+REG register_readonly: before access: misplaced=0 policies={'bind:1': {'N1': 514}, 'bind:0': {'N0': 499}}
+REG register_readonly: tma_uint8 raised AcceleratorError: CUDA error: operation not supported
+Search for `cudaErrorNotSupported' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+REG register_readonly: triton_ptr raised ValueError: Pointer argument cannot be accessed from Triton (cpu tensor?)
+REG register_mapped: register(flags=2) err=0
+REG register_mapped: before access: misplaced=0 policies={'prefer (many):0': {'N0': 499, 'N1': 514}}
+REG register_mapped: after 20x tma_uint8: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG register_mapped: after 20x triton_ptr: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG register_portable: register(flags=1) err=0
+REG register_portable: before access: misplaced=0 policies={'prefer (many):0': {'N0': 499, 'N1': 514}}
+REG register_portable: after 20x tma_uint8: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG register_portable: after 20x triton_ptr: data_ok=True misplaced=59 policies={'prefer (many):0': {'N0': 558, 'N1': 455}}
+REG release: live_bytes=0
+---- probe_policy
+---- probe_policy exit=0
+POLICY idle[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY idle: PASS 5.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY triton_ptr[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY triton_ptr: PASS 0.7s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY triton_tma[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY triton_tma: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY ce_clone[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY ce_clone: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY ce_to_cpu[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY ce_to_cpu: PASS 0.1s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY cublas_bmm[placed]: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY cublas_bmm: PASS 0.0s misplaced=0 absent=0 pages=512 policies={'bind:1': (8, {'N1': 256}), 'bind:0': (8, {'N0': 256})}
+POLICY triton_tma_uint8: PASS 0.0s misplaced=0 absent=0 pages=1013 policies={'bind:1': (8, {'N1': 514}), 'bind:0': (8, {'N0': 499})}

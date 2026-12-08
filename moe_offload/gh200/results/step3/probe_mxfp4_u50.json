@@ -1,0 +1,1526 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "counts": "moe_offload/counts/mxfp4_calib.json",
+  "cpu_offload_gb": 4.7,
+  "gpu_mem_util": 0.5,
+  "enforce_eager": false,
+  "prompts": "moe_offload/data/sharegpt_heldout.jsonl",
+  "out": "moe_offload/gh200/results/step3/probe_mxfp4_u50.json"
+ },
+ "steps": [
+  {
+   "step": "after load_model",
+   "t": 12.4,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 86582,
+    "MemUsed": 10697,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5194
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 414363,
+    "numa_local": 247718,
+    "numa_other": 166645,
+    "pgalloc_movable": 319045,
+    "pgfree": 311835
+   }
+  },
+  {
+   "step": "after determine_available_memory",
+   "t": 14.8,
+   "misplaced_or_absent": 194,
+   "by_tensor": {
+    "L0.w13_weight": 12,
+    "L0.w2_weight_scale": 10,
+    "L3.w2_weight_scale": 19,
+    "L4.w13_weight_scale": 17,
+    "L7.w13_weight_scale": 33,
+    "L10.w13_weight_scale": 21,
+    "L13.w13_weight_scale": 15,
+    "L15.w13_weight_scale": 13,
+    "L17.w2_weight_scale": 8,
+    "L19.w2_weight_scale": 16,
+    "L20.w13_weight_scale": 10,
+    "L23.w13_weight_scale": 20
+   },
+   "boundary": 42,
+   "tail": 3,
+   "want_gpu": 194,
+   "node1": {
+    "MemFree": 86588,
+    "MemUsed": 10691,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5179
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190644224,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      21,
+      22
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190709760,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190775296,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190840832,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190906368,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190971904,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191037440,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191102976,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191168512,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191234048,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191299584,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 242679808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      28,
+      28
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1596 N1=2636 kernelpagesize_kB=64",
+    "fff9aaf70000 prefer (many):0 anon=265 dirty=265 active=0 N0=174 N1=91 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=91 N1=47 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=55 N1=83 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 11627,
+    "numa_local": 8934,
+    "numa_other": 2693,
+    "pgalloc_movable": 86176,
+    "pgfree": 102908
+   }
+  },
+  {
+   "step": "after initialize_from_config",
+   "t": 14.9,
+   "misplaced_or_absent": 194,
+   "by_tensor": {
+    "L0.w13_weight": 12,
+    "L0.w2_weight_scale": 10,
+    "L3.w2_weight_scale": 19,
+    "L4.w13_weight_scale": 17,
+    "L7.w13_weight_scale": 33,
+    "L10.w13_weight_scale": 21,
+    "L13.w13_weight_scale": 15,
+    "L15.w13_weight_scale": 13,
+    "L17.w2_weight_scale": 8,
+    "L19.w2_weight_scale": 16,
+    "L20.w13_weight_scale": 10,
+    "L23.w13_weight_scale": 20
+   },
+   "boundary": 42,
+   "tail": 3,
+   "want_gpu": 194,
+   "node1": {
+    "MemFree": 86572,
+    "MemUsed": 10707,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5179
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190644224,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      21,
+      22
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190709760,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190775296,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190840832,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190906368,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 190971904,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191037440,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191102976,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191168512,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191234048,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 191299584,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      22,
+      22
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 242679808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      28,
+      28
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1596 N1=2636 kernelpagesize_kB=64",
+    "fff9aaf70000 prefer (many):0 anon=265 dirty=265 active=0 N0=174 N1=91 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=91 N1=47 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=55 N1=83 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 13,
+    "numa_local": 1,
+    "numa_other": 12,
+    "pgalloc_movable": 384,
+    "pgfree": 1
+   }
+  },
+  {
+   "step": "after compile_or_warm_up_model",
+   "t": 34.8,
+   "misplaced_or_absent": 707,
+   "by_tensor": {
+    "L0.w13_weight": 64,
+    "L0.w2_weight_scale": 17,
+    "L1.w2_weight_scale": 35,
+    "L3.w2_weight_scale": 56,
+    "L4.w13_weight_scale": 79,
+    "L7.w13_weight_scale": 52,
+    "L10.w13_weight_scale": 77,
+    "L13.w13_weight_scale": 91,
+    "L15.w13_weight_scale": 69,
+    "L17.w2_weight_scale": 36,
+    "L19.w2_weight_scale": 20,
+    "L20.w13_weight_scale": 58,
+    "L23.w13_weight_scale": 53
+   },
+   "boundary": 142,
+   "tail": 4,
+   "want_gpu": 707,
+   "node1": {
+    "MemFree": 85330,
+    "MemUsed": 11949,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5147
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8650752,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      0,
+      1
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8716288,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8781824,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8847360,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69206016,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69271552,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 77987840,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      8,
+      9
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 78053376,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      9,
+      9
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103284736,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103350272,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103415808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103481344,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1648 N1=2584 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=128 N1=10 kernelpagesize_kB=64",
+    "fff9fb760000 prefer (many):0 anon=138 dirty=138 active=0 N0=84 N1=54 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=62 N1=76 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 101399,
+    "numa_local": 66106,
+    "numa_other": 35293,
+    "pgalloc_movable": 1129376,
+    "pgfree": 1183228
+   }
+  },
+  {
+   "step": "engine ready",
+   "t": 36.2,
+   "misplaced_or_absent": 707,
+   "by_tensor": {
+    "L0.w13_weight": 64,
+    "L0.w2_weight_scale": 17,
+    "L1.w2_weight_scale": 35,
+    "L3.w2_weight_scale": 56,
+    "L4.w13_weight_scale": 79,
+    "L7.w13_weight_scale": 52,
+    "L10.w13_weight_scale": 77,
+    "L13.w13_weight_scale": 91,
+    "L15.w13_weight_scale": 69,
+    "L17.w2_weight_scale": 36,
+    "L19.w2_weight_scale": 20,
+    "L20.w13_weight_scale": 58,
+    "L23.w13_weight_scale": 53
+   },
+   "boundary": 142,
+   "tail": 4,
+   "want_gpu": 707,
+   "node1": {
+    "MemFree": 50729,
+    "MemUsed": 46550,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5147
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8650752,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      0,
+      1
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8716288,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8781824,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8847360,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69206016,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69271552,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 77987840,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      8,
+      9
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 78053376,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      9,
+      9
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103284736,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103350272,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103415808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103481344,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1648 N1=2584 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=128 N1=10 kernelpagesize_kB=64",
+    "fff9fb760000 prefer (many):0 anon=138 dirty=138 active=0 N0=84 N1=54 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=62 N1=76 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 23997,
+    "numa_local": 6693,
+    "numa_other": 17304,
+    "pgalloc_movable": 553728,
+    "pgfree": 70
+   }
+  },
+  {
+   "step": "serve 0",
+   "t": 40.7,
+   "misplaced_or_absent": 744,
+   "by_tensor": {
+    "L0.w13_weight": 64,
+    "L0.w2_weight_scale": 17,
+    "L1.w2_weight_scale": 35,
+    "L3.w2_weight_scale": 56,
+    "L4.w13_weight_scale": 79,
+    "L7.w13_weight_scale": 52,
+    "L10.w13_weight_scale": 94,
+    "L13.w13_weight_scale": 91,
+    "L15.w13_weight_scale": 69,
+    "L17.w2_weight_scale": 36,
+    "L19.w2_weight_scale": 40,
+    "L20.w13_weight_scale": 58,
+    "L23.w13_weight_scale": 53
+   },
+   "boundary": 149,
+   "tail": 4,
+   "want_gpu": 744,
+   "node1": {
+    "MemFree": 49866,
+    "MemUsed": 47413,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5145
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8650752,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      0,
+      1
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8716288,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8781824,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8847360,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69206016,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69271552,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 77987840,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      8,
+      9
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 78053376,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      9,
+      9
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103284736,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103350272,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103415808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103481344,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1648 N1=2584 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=128 N1=10 kernelpagesize_kB=64",
+    "fff9fb760000 prefer (many):0 anon=138 dirty=138 active=0 N0=84 N1=54 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=62 N1=76 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 1164,
+    "numa_local": 730,
+    "numa_other": 434,
+    "pgalloc_movable": 13888,
+    "pgfree": 2155
+   }
+  },
+  {
+   "step": "serve 1",
+   "t": 45.2,
+   "misplaced_or_absent": 744,
+   "by_tensor": {
+    "L0.w13_weight": 64,
+    "L0.w2_weight_scale": 17,
+    "L1.w2_weight_scale": 35,
+    "L3.w2_weight_scale": 56,
+    "L4.w13_weight_scale": 79,
+    "L7.w13_weight_scale": 52,
+    "L10.w13_weight_scale": 94,
+    "L13.w13_weight_scale": 91,
+    "L15.w13_weight_scale": 69,
+    "L17.w2_weight_scale": 36,
+    "L19.w2_weight_scale": 40,
+    "L20.w13_weight_scale": 58,
+    "L23.w13_weight_scale": 53
+   },
+   "boundary": 149,
+   "tail": 4,
+   "want_gpu": 744,
+   "node1": {
+    "MemFree": 49869,
+    "MemUsed": 47410,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5145
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8650752,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      0,
+      1
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8716288,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8781824,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8847360,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69206016,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69271552,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 77987840,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      8,
+      9
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 78053376,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      9,
+      9
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103284736,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103350272,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103415808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103481344,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1648 N1=2584 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=128 N1=10 kernelpagesize_kB=64",
+    "fff9fb760000 prefer (many):0 anon=138 dirty=138 active=0 N0=84 N1=54 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=62 N1=76 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 2592,
+    "numa_local": 2592,
+    "pgfree": 9681
+   }
+  },
+  {
+   "step": "serve 2",
+   "t": 49.7,
+   "misplaced_or_absent": 744,
+   "by_tensor": {
+    "L0.w13_weight": 64,
+    "L0.w2_weight_scale": 17,
+    "L1.w2_weight_scale": 35,
+    "L3.w2_weight_scale": 56,
+    "L4.w13_weight_scale": 79,
+    "L7.w13_weight_scale": 52,
+    "L10.w13_weight_scale": 94,
+    "L13.w13_weight_scale": 91,
+    "L15.w13_weight_scale": 69,
+    "L17.w2_weight_scale": 36,
+    "L19.w2_weight_scale": 40,
+    "L20.w13_weight_scale": 58,
+    "L23.w13_weight_scale": 53
+   },
+   "boundary": 149,
+   "tail": 4,
+   "want_gpu": 744,
+   "node1": {
+    "MemFree": 49871,
+    "MemUsed": 47408,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 5145
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 10763108352,
+   "mappings": 96,
+   "first_pages": [
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8650752,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      0,
+      1
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8716288,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8781824,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 8847360,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      1,
+      1
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69206016,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 69271552,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      7,
+      7
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 77987840,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      8,
+      9
+     ],
+     "boundary": true,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 78053376,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      9,
+      9
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103284736,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103350272,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103415808,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    },
+    {
+     "tensor": "L0.w13_weight",
+     "offset": 103481344,
+     "want": 1,
+     "got": 0,
+     "experts": [
+      11,
+      11
+     ],
+     "boundary": false,
+     "range_on_gpu": true,
+     "tail": false
+    }
+   ],
+   "numa_maps": [
+    "fff3e7780000 prefer (many):0 anon=4232 dirty=4232 active=0 N0=1648 N1=2584 kernelpagesize_kB=64",
+    "fff9f3760000 prefer (many):0 anon=138 dirty=138 active=0 N0=128 N1=10 kernelpagesize_kB=64",
+    "fff9fb760000 prefer (many):0 anon=138 dirty=138 active=0 N0=84 N1=54 kernelpagesize_kB=64",
+    "fffa00ea0000 prefer (many):0 anon=138 dirty=138 active=0 N0=62 N1=76 kernelpagesize_kB=64"
+   ],
+   "vmstat_delta": {
+    "numa_hit": 703,
+    "numa_local": 703,
+    "pgfree": 644
+   }
+  }
+ ]
+}

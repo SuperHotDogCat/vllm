@@ -1,0 +1,321 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking",
+  "counts": "moe_offload/counts/bf16_calib.json",
+  "cpu_offload_gb": 27.0,
+  "gpu_mem_util": 0.9,
+  "enforce_eager": true,
+  "prompts": "moe_offload/data/sharegpt_heldout.jsonl",
+  "out": "moe_offload/gh200/results/step4/probe_bf16_policy.json"
+ },
+ "steps": [
+  {
+   "step": "after load_model",
+   "t": 20.7,
+   "wall": "17:02:45",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 65174,
+    "MemUsed": 32105,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 1933459,
+    "numa_local": 1487564,
+    "numa_other": 445895,
+    "pgalloc_movable": 554709,
+    "pgfree": 138375
+   }
+  },
+  {
+   "step": "after determine_available_memory",
+   "t": 25.1,
+   "wall": "17:02:49",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 65109,
+    "MemUsed": 32170,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 22478,
+    "numa_local": 20479,
+    "numa_other": 1999,
+    "pgalloc_movable": 63968,
+    "pgfree": 78636
+   }
+  },
+  {
+   "step": "after initialize_from_config",
+   "t": 25.5,
+   "wall": "17:02:49",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 65013,
+    "MemUsed": 32266,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 116,
+    "numa_local": 67,
+    "numa_other": 49,
+    "pgalloc_movable": 1568,
+    "pgfree": 166
+   }
+  },
+  {
+   "step": "after compile_or_warm_up_model",
+   "t": 38.8,
+   "wall": "17:03:03",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 57476,
+    "MemUsed": 39803,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 114351,
+    "numa_local": 103123,
+    "numa_other": 11228,
+    "pgalloc_movable": 359296,
+    "pgfree": 345234
+   }
+  },
+  {
+   "step": "engine ready",
+   "t": 39.5,
+   "wall": "17:03:03",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 11204,
+    "MemUsed": 86075,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 25993,
+    "numa_local": 2857,
+    "numa_other": 23136,
+    "pgalloc_movable": 740352,
+    "pgfree": 151
+   }
+  },
+  {
+   "step": "serve 0",
+   "t": 52.7,
+   "wall": "17:03:17",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10751,
+    "MemUsed": 86528,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 39212,
+    "numa_local": 38984,
+    "numa_other": 228,
+    "pgalloc_movable": 7296,
+    "pgfree": 33659
+   }
+  },
+  {
+   "step": "serve 1",
+   "t": 64.3,
+   "wall": "17:03:28",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10754,
+    "MemUsed": 86525,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 21571,
+    "numa_local": 21571,
+    "pgfree": 23948
+   }
+  },
+  {
+   "step": "serve 2",
+   "t": 75.8,
+   "wall": "17:03:40",
+   "policies": {
+    "prefer": 6186
+   },
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10756,
+    "MemUsed": 86523,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 3884,
+    "numa_local": 3884,
+    "pgfree": 12253
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "mode": "on",
+  "counts": "moe_offload/counts/neg_shifted.json",
+  "cpu_offload_gb": 4.7,
+  "policy": "global",
+  "heldout": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/data/sharegpt_heldout.jsonl",
+  "wikitext": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/data/wikitext2_test.txt",
+  "out": "moe_offload/gh200/results/neg_shifted.json",
+  "n_greedy": 8,
+  "max_tokens": 128,
+  "ppl_chunks": 16,
+  "ppl_len": 1024,
+  "serve_prompts": 64,
+  "serve_tokens": 256,
+  "load_cycles": 1,
+  "expect_error": "has no counts",
+  "engine_args": "{}"
+ },
+ "cycles": [],
+ "expect_error": "PASS: ValueError: moe_offload/counts/neg_shifted.json: MoE layer 0 (model.layers.0.mlp.experts) has no counts; layer ids must be absolute decoder block indices"
+}

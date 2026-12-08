@@ -1,0 +1,36 @@
+==== step10 2026-12-08T19:10:00+09:00 host=gh1 commit=f07ca063
+memory.used [MiB], memory.total [MiB]
+3 MiB, 97871 MiB
+---- counts_calib exit=1 (82s)
+(MainProcess pid=3842432) INFO 12-08 19:11:14 [model_runner.py:464] Model loading took 8.15 GiB memory and 34.800204 seconds
+(MainProcess pid=3842432) INFO 12-08 19:11:15 [expert_placement.py:265] MoE expert placement from moe_offload/counts/q122_uniform.json (per-layer policy, cpu_offload_gb=54.0 GiB): 54.0 GiB of experts on GPU, 54.0 GiB on CPU, weighted GPU hit rate 0.5000. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 54.0 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:128/256@0.500 1:128/256@0.500 2:128/256@0.500 3:128/256@0.500 4:128/256@0.500 5:128/256@0.500 6:128/256@0.500 7:128/256@0.500 8:128/256@0.500 9:1
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/engine/core.py", line 185, in __init__
+[rank0]:     kv_cache_config = self._initialize_kv_caches(vllm_config)
+[rank0]:                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/tracing/otel.py", line 172, in sync_wrapper
+[rank0]:     return func(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/engine/core.py", line 412, in _initialize_kv_caches
+[rank0]:     self.model_executor.initialize_from_config(kv_cache_configs)
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/executor/abstract.py", line 134, in initialize_from_config
+[rank0]:     self.collective_rpc("initialize_from_config", args=(kv_cache_configs,))
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/executor/uniproc_executor.py", line 100, in collective_rpc
+[rank0]:     result = run_method(self.driver_worker, method, args, kwargs)
+[rank0]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/serial_utils.py", line 508, in run_method
+[rank0]:     return func(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/worker/worker_base.py", line 419, in initialize_from_config
+[rank0]:     self.worker.initialize_from_config(kv_cache_config)
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/tracing/otel.py", line 172, in sync_wrapper
+[rank0]:     return func(*args, **kwargs)
+[rank0]:            ^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/worker/gpu_worker.py", line 980, in initialize_from_config
+[rank0]:     self.model_runner.initialize_kv_cache(
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/v1/worker/gpu/model_runner.py", line 810, in initialize_kv_cache
+[rank0]:     cudagraph_mode = self.compilation_config.resolve_cudagraph_mode_and_sizes(
+[rank0]:                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank0]:   File "/workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/config/compilation.py", line 1727, in resolve_cudagraph_mode_and_sizes
+[rank0]:     raise ValueError(
+[rank0]: ValueError: max_num_seqs (1024) exceeds available Mamba cache blocks (550). Each decode sequence requires one Mamba cache block, so CUDA graph capture cannot proceed. Please lower max_num_seqs to at most 550 or increase gpu_memory_utilization.
+[rank0]:[W1208 19:11:21.305344127 ProcessGroupNCCL.cpp:1622] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

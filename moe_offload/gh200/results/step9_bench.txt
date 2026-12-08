@@ -1,0 +1,4 @@
+==== step9_bench 2026-12-08T19:04:54+09:00 host=gh1 commit=f07ca063
+---- mxfp4_base exit=0 (71s)
+BENCH {"args": {"model": "/workspace/master-research/moe_measurement/gpt-oss-20b", "mode": "base", "cpu_offload_gb": 0, "counts": null, "policy": "global", "label": "mxfp4_base", "repeats": 3, "skip_decode": false, "out": "moe_offload/gh200/results/step9_bench/mxfp4_base.json"}, "load_s": 32.7, "kv_tokens": 3208192, "decode": {"1": {"tok_s": 297.9, "runs": [297.9, 298.0, 285.2]}, "8": {"tok_s": 1446.0, "runs": [1444.8, 1449.6, 1446.0]}, "64": {"tok_s": 7238.2, "runs": [7115.9, 7238.2, 7305.6]}}, "prefill_2048x32": {"tok_s": 56729.7, "runs": [56729.7, 56342.7, 56740.2]}}
+==== step9_bench done 2026-12-08T19:06:05+09:00

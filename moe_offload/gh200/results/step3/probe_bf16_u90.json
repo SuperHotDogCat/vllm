@@ -1,0 +1,289 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking",
+  "counts": "moe_offload/counts/bf16_calib.json",
+  "cpu_offload_gb": 27.0,
+  "gpu_mem_util": 0.9,
+  "enforce_eager": false,
+  "prompts": "moe_offload/data/sharegpt_heldout.jsonl",
+  "out": "moe_offload/gh200/results/step3/probe_bf16_u90.json"
+ },
+ "steps": [
+  {
+   "step": "after load_model",
+   "t": 19.9,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 64941,
+    "MemUsed": 32338,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 1926663,
+    "numa_local": 1480768,
+    "numa_other": 445895,
+    "pgalloc_movable": 554709,
+    "pgfree": 135453
+   }
+  },
+  {
+   "step": "after determine_available_memory",
+   "t": 50.6,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 64885,
+    "MemUsed": 32394,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 146336,
+    "numa_local": 143794,
+    "numa_other": 2542,
+    "pgalloc_movable": 81344,
+    "pgfree": 232129
+   }
+  },
+  {
+   "step": "after initialize_from_config",
+   "t": 50.8,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 64791,
+    "MemUsed": 32488,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 219,
+    "numa_local": 170,
+    "numa_other": 49,
+    "pgalloc_movable": 1568,
+    "pgfree": 116
+   }
+  },
+  {
+   "step": "after compile_or_warm_up_model",
+   "t": 76.1,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 63938,
+    "MemUsed": 33341,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 78814,
+    "numa_local": 59262,
+    "numa_other": 19552,
+    "pgalloc_movable": 625664,
+    "pgfree": 670794
+   }
+  },
+  {
+   "step": "engine ready",
+   "t": 76.7,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10948,
+    "MemUsed": 86331,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 30211,
+    "numa_local": 3715,
+    "numa_other": 26496,
+    "pgalloc_movable": 847872,
+    "pgfree": 212
+   }
+  },
+  {
+   "step": "serve 0",
+   "t": 87.3,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10363,
+    "MemUsed": 86917,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 8953,
+    "numa_local": 8657,
+    "numa_other": 296,
+    "pgalloc_movable": 9472,
+    "pgfree": 17082
+   }
+  },
+  {
+   "step": "serve 1",
+   "t": 97.8,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10368,
+    "MemUsed": 86911,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 2516,
+    "numa_local": 2516,
+    "pgfree": 3436
+   }
+  },
+  {
+   "step": "serve 2",
+   "t": 108.3,
+   "misplaced_or_absent": 0,
+   "by_tensor": {},
+   "boundary": 0,
+   "tail": 0,
+   "want_gpu": 0,
+   "node1": {
+    "MemFree": 10372,
+    "MemUsed": 86907,
+    "Unevictable": 0,
+    "Mlocked": 0,
+    "FilePages": 0,
+    "AnonPages": 27648
+   },
+   "zones1": {
+    "Movable": {
+     "min": 8,
+     "low": 567,
+     "high": 1126,
+     "managed": 97280
+    }
+   },
+   "live_bytes": 57982058496,
+   "mappings": 96,
+   "first_pages": [],
+   "vmstat_delta": {
+    "numa_hit": 5866,
+    "numa_local": 5866,
+    "pgfree": 5050
+   }
+  }
+ ]
+}

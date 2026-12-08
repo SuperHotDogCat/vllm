@@ -1,0 +1,23 @@
+==== step8 2026-12-08T18:56:48+09:00 host=gh1 commit=f07ca063
+---- new test on ORIGINAL uva.py (expect 2 failed)
+        assert layer.weight.device == offloaded
+        assert torch.equal(layer.weight.cpu(), torch.arange(128.0).view(4, 32))
+>       assert torch.cuda.memory_allocated() == allocated  # no GPU copy kept
+E       AssertionError: assert 512 == 0
+tests/basic_correctness/cpu_offload/test_cpu_offload.py:84: AssertionError
+>       assert layer.weight.device == offloaded
+E       AssertionError: assert device(type='cuda', index=0) == device(type='cpu')
+tests/basic_correctness/cpu_offload/test_cpu_offload.py:82: AssertionError
+2 failed, 15 warnings in 5.96s
+---- with the fix (expect all passed)
+  /usr/local/lib/python3.12/dist-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+21 passed, 25 deselected, 15 warnings in 10.19s
+base load_s 32.8 kv 3208192 {'1': 297.7, '8': 1445.6, '64': 7181.0} prefill 56655.9
+uva_4.7 load_s 39.0 kv 3431424 {'1': 208.3, '8': 628.3, '64': 3002.9} prefill 40479.3
+greedy bs8 identical: 7 / 8
+(MainProcess pid=3838720) INFO 12-08 18:57:56 [model_runner.py:464] Model loading took 13.54 GiB memory and 4.046502 seconds
+(MainProcess pid=3839292) INFO 12-08 18:59:07 [uva.py:68] Total CPU offloaded parameters: 4.82
+(MainProcess pid=3839292) INFO 12-08 18:59:14 [model_runner.py:464] Model loading took 8.42 GiB memory and 9.493006 seconds

@@ -1,0 +1,1 @@
+{"args": {"model": "/workspace/master-research/moe_measurement/gpt-oss-20b", "mode": "base", "cpu_offload_gb": 0, "counts": null, "policy": "global", "label": "mxfp4_base", "repeats": 3, "skip_decode": true, "out": "moe_offload/gh200/results/step7/mxfp4_base.json"}, "load_s": 33.7, "kv_tokens": 3208192, "prefill_2048x32": {"tok_s": 56698.4, "runs": [56734.7, 56379.1, 56698.4]}}

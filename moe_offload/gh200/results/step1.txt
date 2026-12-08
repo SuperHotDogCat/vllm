@@ -1,0 +1,210 @@
+==== step1 2026-12-08T14:49:13+09:00 host=gh1 commit=f07ca06
+PY=python3 (/usr/bin/python3)
+
+==== Host ====
+Linux gh1 5.14.0-741.29.1.el9_9.aarch64+64k #1 SMP PREEMPT_DYNAMIC Tue Dec 1 18:24:53 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.4 LTS"
+CPU arch: aarch64
+Page size: 65536 bytes
+THP: [always] madvise never
+
+==== GPU / driver ====
+index, name, memory.total [MiB], memory.used [MiB], driver_version
+0, NVIDIA GH200 480GB, 97871 MiB, 0 MiB, 620.70.10
+
+    Addressing Mode                                    : ATS
+    Product Name                                       : NVIDIA GH200 480GB
+CUDA UMD Version                                       : 13.5
+CUDA Version                                           : 13.5 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+Driver Version                                         : 620.70.10 [Deprecated; will be removed in CUDA 14.0. Use KMD Version instead]
+KMD Version                                            : 620.70.10
+
+CoherentGPUMemoryMode (numa = HBM onlined as a NUMA node; driver/CDMM = not):
+CoherentGPUMemoryMode: "numa"
+
+nvidia_uvm parameters (ATS mode, SAM migration, access counters; page migration depends on them):
+  uvm_ats_mode=1
+  uvm_disable_sam_migration=N
+  uvm_perf_access_counter_migration_enable=-1
+numa_balancing=0
+Zones per node (an HBM node that is all Movable is normal in NUMA mode):
+Node 0, zone      DMA
+Node 0, zone    DMA32
+Node 0, zone   Device
+Node 0, zone   Normal
+Node 0, zone  Movable
+Node 1, zone      DMA
+Node 1, zone    DMA32
+Node 1, zone   Device
+Node 1, zone   Normal
+Node 1, zone  Movable
+Node 2, zone      DMA
+Node 2, zone    DMA32
+Node 2, zone   Device
+Node 2, zone   Normal
+Node 2, zone  Movable
+Node 3, zone      DMA
+Node 3, zone    DMA32
+Node 3, zone   Device
+Node 3, zone   Normal
+Node 3, zone  Movable
+
+==== CUDA toolkit ====
+Cuda compilation tools, release 13.4, V13.4.59
+Build cuda_13.4.r13.4/compiler.38657139_0
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+/usr/local/cuda/include/cuda.h:
+#define CUDA_VERSION 13040
+  CU_MEM_LOCATION_TYPE_HOST_NUMA: present
+  CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID: present
+
+==== NUMA topology (look for a node holding GPU HBM, ~96-144 GB with no CPUs) ====
+available: 9 nodes (0-8)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71
+node 0 size: 489905 MB
+node 0 free: 433888 MB
+node 1 cpus:
+node 1 size: 97280 MB
+node 1 free: 97280 MB
+node 2 cpus:
+node 2 size: 0 MB
+node 2 free: 0 MB
+node 3 cpus:
+node 3 size: 0 MB
+node 3 free: 0 MB
+node 4 cpus:
+node 4 size: 0 MB
+node 4 free: 0 MB
+node 5 cpus:
+node 5 size: 0 MB
+node 5 free: 0 MB
+node 6 cpus:
+node 6 size: 0 MB
+node 6 free: 0 MB
+node 7 cpus:
+node 7 size: 0 MB
+node 7 free: 0 MB
+node 8 cpus:
+node 8 size: 0 MB
+node 8 free: 0 MB
+node distances:
+node   0   1   2   3   4   5   6   7   8 
+  0:  10  80  80  80  80  80  80  80  80 
+  1:  80  10  11  11  11  11  11  11  11 
+  2:  80  11  10  11  11  11  11  11  11 
+  3:  80  11  11  10  11  11  11  11  11 
+  4:  80  11  11  11  10  11  11  11  11 
+  5:  80  11  11  11  11  10  11  11  11 
+  6:  80  11  11  11  11  11  10  11  11 
+  7:  80  11  11  11  11  11  11  10  11 
+  8:  80  11  11  11  11  11  11  11  10 
+
+==== Python / PyTorch (optional) ====
+torch 2.14.0a0+4fdf77b940.nv26.08 cuda 13.4 available True
+  [0] NVIDIA GH200 480GB 95.0 GiB cc=9.0
+triton 3.8.0
+triton_kernels /usr/local/lib/python3.12/dist-packages/triton_kernels/__init__.py
+
+==== Device attributes via CUDA runtime (optional, needs nvcc) ====
+dev 0: pageableMemoryAccess=1 usesHostPageTables(ATS)=1 concurrentManaged=1 hostNumaId=0 hostNumaVmmSupported=1
+
+==== Verdict hints ====
+- GH200 expected: aarch64, 'Addressing Mode: ATS', pageableMemoryAccess=1, usesHostPageTables=1.
+- egm backend needs CU_MEM_LOCATION_TYPE_HOST_NUMA in cuda.h and a valid hostNumaId.
+- numa backend with GPU-side mbind needs CoherentGPUMemoryMode=numa and an HBM-sized CPU-less node;
+  in CDMM (the default from driver R615 / CUDA 13.4) the GPU node shows 0 MB and mbind cannot place pages in HBM.
+
+==== CUDA header enum values (to cross-check the probe's ctypes constants)
+906:    CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS = 88,                        /**< Device supports coherently accessing pageable memory without calling cudaHostRegister on it */
+918:    CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS_USES_HOST_PAGE_TABLES = 100, /**< Device accesses pageable memory via the host's page tables. */
+953:    CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID = 134,                                 /**< NUMA ID of the host node closest to the device. Returns -1 when system does not support NUMA. */
+9158: * On systems where ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS_USES_HOST_PAGE_TABLES 
+9240: * On systems where ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS_USES_HOST_PAGE_TABLES 
+9872: * On systems where ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS_USES_HOST_PAGE_TABLES 
+11554: * system-allocated pageable memory on devices where ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS is true.
+11610: * ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS is true, the ::CUmemcpy3DOperand::op::ptr::locHint field can be used to hint
+16009: * have a non-zero value for the device attribute ::CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS for a read-only
+
+==== Python env: vLLM, torch, triton, triton_kernels, NVML
+python 3.12.3 /usr/bin/python3
+torch: 2.14.0a0+4fdf77b940.nv26.08 at /usr/local/lib/python3.12/dist-packages/torch
+triton: 3.8.0 at /usr/local/lib/python3.12/dist-packages/triton
+triton_kernels: ? at /usr/local/lib/python3.12/dist-packages/triton_kernels
+vllm: 0.1.dev6958+gd85b8ac95.d20261207 at /workspace/moeoffloadexperimenttest/vllm3/vllm/vllm
+pynvml: ? at /usr/local/lib/python3.12/dist-packages
+flashinfer: 0.7.6.post1 at /usr/local/lib/python3.12/dist-packages/flashinfer
+deep_gemm: NOT importable (ModuleNotFoundError: No module named 'deep_gemm')
+humming: 0.1.20 at /usr/local/lib/python3.12/dist-packages/humming
+vllm native libs: []
+vllm get_triton_kernels_version(): 3.8
+nvidia-ml-py                             13.610.43
+torch                                    2.14.0a0+4fdf77b940.nv26.8.63802676
+triton                                   3.8.0+git4c7e62b7.nv26.8
+vllm                                     0.1.dev6958+gd85b8ac95.d20261207.cu134 /workspace/moeoffloadexperimenttest/vllm1/vllm
+GPUs:
+	[4mGPU0	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 	SYS	SYS	0-71	0,2-8		1
+NIC0	SYS	 X 	PIX				
+NIC1	SYS	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+NIC Legend:
+
+  NIC0: mlx5_0
+  NIC1: mlx5_1
+
+node0
+node1
+node2
+node3
+node4
+node5
+node6
+node7
+node8
+THP defrag: always defer defer+madvise [madvise] never
+
+==== numa probe (2 GiB, alternating 256 MiB runs)
+PROBE env: INFO page=65536 torch=2.14.0a0+4fdf77b940.nv26.08 triton=3.8.0 gpu=NVIDIA GH200 480GB count=1
+PROBE nodes: INFO NVML nvmlDeviceGetNumaNodeId=1
+PROBE nodes: INFO CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS(88) rc=0 value=1
+PROBE nodes: INFO CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS_USES_HOST_PAGE_TABLES(100) rc=0 value=1
+PROBE nodes: INFO CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID(134) rc=0 value=0
+PROBE nodes: INFO sysfs node0: cpus='0-71' MemTotal=478GiB, node1: cpus='' MemTotal=95GiB, node2: cpus='' MemTotal=0GiB, node3: cpus='' MemTotal=0GiB, node4: cpus='' MemTotal=0GiB, node5: cpus='' MemTotal=0GiB, node6: cpus='' MemTotal=0GiB, node7: cpus='' MemTotal=0GiB, node8: cpus='' MemTotal=0GiB
+PROBE nodes: PASS gpu_node=1 cpu_node=0
+PROBE alloc: PASS 2048 MiB in 8 runs of 256 MiB
+PROBE meminfo: INFO cudaMemGetInfo free drop=1023 MiB, bound to GPU node=1024 MiB
+PROBE residency: FAIL after CPU write: misplaced=4 samples=[(1541734400, 0, -2), (1541799936, 0, -2), (1541865472, 0, -2), (1541931008, 0, -2)]
+PROBE dlpack: PASS device=cuda:0 ptr=0xfffba0000000
+PROBE triton_unreg: INFO rejected as expected: 'Pointer argument cannot be accessed from Triton (cpu tensor?)'
+PROBE triton: PASS 10 reads equal=True misplaced_total=0
+PROBE load_copy: PASS h2d_equal=True d2d_equal=True misplaced=0 samples=[]
+PROBE matmul: PASS cuBLAS on GPU-run and CPU-run slices equals HBM copy
+PROBE bandwidth: INFO gpu_node: triton_read=3438 GB/s torch_sum=653 GB/s clone(copy)=423 GB/s
+PROBE bandwidth: INFO cpu_node: triton_read=392 GB/s torch_sum=325 GB/s clone(copy)=403 GB/s
+PROBE bandwidth: INFO cudaMalloc HBM: triton_read=3586 GB/s
+PROBE residency: PASS after all GPU work: misplaced=0 samples=[]
+PROBE residency: INFO ['VmPin:\t       0 kB']
+PROBE release: INFO after first free: {'mapped': 2147483648, 'released': 2147483648}
+PROBE release: PASS counters={'mapped': 4831838208, 'released': 4831838208} live=0
+PROBE meminfo: INFO free at end vs start: -6479 MiB (may lag)
+probe exit=0
+
+==== numactl -H after probe
+  4:  80  11  11  11  10  11  11  11  11 
+  5:  80  11  11  11  11  10  11  11  11 
+  6:  80  11  11  11  11  11  10  11  11 
+  7:  80  11  11  11  11  11  11  10  11 
+  8:  80  11  11  11  11  11  11  11  10 

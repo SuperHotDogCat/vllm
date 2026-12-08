@@ -1,0 +1,150 @@
+==== step2 2026-12-08T17:10:57+09:00 host=gh1 commit=f07ca063 dirty=12
+STEPS=helper e2e FORMATS=bf16 fp8 mxfp4 MODEL_ROOT=/workspace/master-research/moe_measurement
+---- import check
+vllm from /workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/__init__.py 0.1.dev400+gf07ca0633.d20261208
+  --cpu-offload-moe-counts CPU_OFFLOAD_MOE_COUNTS
+                        Path to MoE routing counts, JSON `{layer_id:
+                        {expert_id: count}}`, with absolute decoder block
+                        indices as layer ids and global expert ids, as
+                        returned by `--enable-return-routed-experts`; missing
+                        experts count as 0. When set, `cpu_offload_gb` applies
+                        to routed MoE expert weights only: per GPU, the least-
+--
+  --cpu-offload-moe-policy {global,per-layer}
+                        How `cpu_offload_moe_counts` picks the experts kept in
+                        GPU memory: "global" keeps the most-routed (layer,
+                        expert) pairs over all layers; "per-layer" keeps the
+                        same number of most-routed experts in every layer.
+                        (default: global)
+  --cpu-offload-params CPU_OFFLOAD_PARAMS [CPU_OFFLOAD_PARAMS ...]
+---- helper: python3 moe_offload/gh200/helper_test.py
+---- helper: exit=0 (5s)
+HELPER nodes: PASS NumaNodes(gpu=1, cpu=0) page=65536
+HELPER place[mxfp4_like]: PASS slab=8294400 ranges=17 gpu bytes requested=99532800 effective=100139008
+HELPER triton_reads[mxfp4_like]: PASS 
+HELPER place[bf16_like]: PASS slab=6291456 ranges=18 gpu bytes requested=81788928 effective=81788928
+HELPER triton_reads[bf16_like]: PASS 
+HELPER replace_parameter[equal]: PASS placed=True kept_storage=True idempotent=True live=33554432 before=33554432
+HELPER replace_parameter[smaller]: PASS placed=True kept_storage=False idempotent=True live=32768000 before=33554432
+HELPER replace_parameter[larger]: PASS placed=True kept_storage=False idempotent=True live=36044800 before=33554432
+HELPER bandwidth[gpu_node]: PASS triton kernel read 3796 GB/s
+HELPER bandwidth[cpu_node]: PASS triton kernel read 357 GB/s
+HELPER release: PASS counters={'mapped': 3119251456, 'released': 3119251456} live=0
+---- helper_sanitizer: compute-sanitizer --tool memcheck --leak-check full --error-exitcode 9 python3 moe_offload/gh200/helper_test.py --quick
+---- helper_sanitizer: exit=9 (6s)
+HELPER nodes: PASS NumaNodes(gpu=1, cpu=0) page=65536
+HELPER place[mxfp4_like]: PASS slab=8294400 ranges=6 gpu bytes requested=33177600 effective=33390592
+HELPER triton_reads[mxfp4_like]: PASS 
+HELPER place[bf16_like]: PASS slab=786432 ranges=5 gpu bytes requested=2359296 effective=2359296
+HELPER triton_reads[bf16_like]: PASS 
+HELPER replace_parameter[equal]: PASS placed=True kept_storage=True idempotent=True live=8388608 before=8388608
+HELPER replace_parameter[smaller]: PASS placed=True kept_storage=False idempotent=True live=8192000 before=8388608
+HELPER replace_parameter[larger]: PASS placed=True kept_storage=False idempotent=True live=9043968 before=8388608
+HELPER release: PASS counters={'mapped': 198967296, 'released': 198967296} live=0
+=========         Host Frame: at::detail::empty_cpu(c10::ArrayRef<long>, std::optional<c10::ScalarType>, std::optional<c10::Layout>, std::optional<c10::Device>, std::optional<bool>, std::optional<c10::MemoryFormat>) [0x9e094c3] in libtorch_cpu.so
+=========         Host Frame: void at::native::(anonymous namespace)::_local_scalar_dense_cuda_impl<bool>(at::Tensor const&, c10::Scalar&) [0x20a4b657] in libtorch_cuda.so
+=========         Host Frame: at::native::_local_scalar_dense_cuda(at::Tensor const&) [0x16c2cbf] in libtorch_cuda.so
+=========         Host Frame: c10::impl::wrap_kernel_functor_unboxed_<c10::impl::detail::WrapFunctionIntoFunctor_<c10::CompileTimeFunctionPointer<c10::Scalar (at::Tensor const&), &at::(anonymous namespace)::(anonymous namespace)::wrapper_CUDA___local_scalar_dense>, c10::Scalar, c10::guts::typelist::typelist<at::Tensor const&> >, c10::Scalar (at::Tensor const&)>::call(c10::OperatorKernel*, c10::DispatchKeySet, at::Tensor const&) [0x20a2db37] in libtorch_cuda.so
+=========         Host Frame: at::_ops::_local_scalar_dense::call(at::Tensor const&) [0x9e4a99b] in libtorch_cpu.so
+=========         Host Frame: at::native::item(at::Tensor const&) [0x9e4a843] in libtorch_cpu.so
+=========         Host Frame: c10::impl::wrap_kernel_functor_unboxed_<c10::impl::detail::WrapFunctionIntoFunctor_<c10::CompileTimeFunctionPointer<c10::Scalar (at::Tensor const&), &at::(anonymous namespace)::(anonymous namespace)::wrapper_CompositeImplicitAutograd__item>, c10::Scalar, c10::guts::typelist::typelist<at::Tensor const&> >, c10::Scalar (at::Tensor const&)>::call(c10::OperatorKernel*, c10::DispatchKeySet, at::Tensor const&) [0x9e4a76b] in libtorch_cpu.so
+=========         Host Frame: at::_ops::item::call(at::Tensor const&) [0x9e72cd3] in libtorch_cpu.so
+=========         Host Frame: at::native::cuda_equal(at::Tensor const&, at::Tensor const&) [0x20ae14cb] in libtorch_cuda.so
+=========         Host Frame: c10::impl::wrap_kernel_functor_unboxed_<c10::impl::detail::WrapFunctionIntoFunctor_<c10::CompileTimeFunctionPointer<bool (at::Tensor const&, at::Tensor const&), &at::(anonymous namespace)::(anonymous namespace)::wrapper_CUDA__equal>, bool, c10::guts::typelist::typelist<at::Tensor const&, at::Tensor const&> >, bool (at::Tensor const&, at::Tensor const&)>::call(c10::OperatorKernel*, c10::DispatchKeySet, at::Tensor const&, at::Tensor const&) [0x20ae1203] in libtorch_cuda.so
+=========         Host Frame: c10::impl::wrap_kernel_functor_unboxed_<c10::impl::detail::WrapFunctionIntoFunctor_<c10::CompileTimeFunctionPointer<bool (c10::DispatchKeySet, at::Tensor const&, at::Tensor const&), &torch::autograd::VariableType::(anonymous namespace)::equal>, bool, c10::guts::typelist::typelist<c10::DispatchKeySet, at::Tensor const&, at::Tensor const&> >, bool (c10::DispatchKeySet, at::Tensor const&, at::Tensor const&)>::call(c10::OperatorKernel*, c10::DispatchKeySet, at::Tensor const&, at::Tensor const&) [0xa091243] in libtorch_cpu.so
+=========         Host Frame: at::_ops::equal::call(at::Tensor const&, at::Tensor const&) [0xa0c1a97] in libtorch_cpu.so
+=========         Host Frame: torch::autograd::THPVariable_equal(_object*, _object*, _object*) [0x40001f] in libtorch_python.so
+=========         Host Frame:  [0x103533] in python3
+=========         Host Frame: _PyObject_MakeTpCall [0xc2b07] in python3
+=========         Host Frame: _PyEval_EvalFrameDefault [0x1639e3] in python3
+=========         Host Frame: PyEval_EvalCode [0x161d33] in python3
+=========         Host Frame:  [0x19ae23] in python3
+=========         Host Frame:  [0x280283] in python3
+=========         Host Frame: _PyRun_SimpleFileObject [0x27fe57] in python3
+=========         Host Frame: _PyRun_AnyFileObject [0x27fc23] in python3
+=========         Host Frame: Py_RunMain [0x28ac2b] in python3
+=========         Host Frame: Py_BytesMain [0x28a7e7] in python3
+=========         Host Frame:  [0x284c3] in libc.so.6
+=========         Host Frame: __libc_start_main [0x28597] in libc.so.6
+=========         Host Frame: _start [0x1f5c6f] in python3
+=========         Host Frame: main in helper_test.py:92
+========= 
+========= LEAK SUMMARY: 1 bytes leaked in 1 allocations
+========= ERROR SUMMARY: 1 error
+========= LEAK SUMMARY: 1 bytes leaked in 1 allocations
+========= ERROR SUMMARY: 1 error
+========= Leaked 1 bytes at 0xfffba0000000
+=========     Saved host backtrace up to driver entry point at allocation time
+=========         Host Frame:  [0x4d2b7] in libcudart.so.13
+=========         Host Frame:  [0x1a0e7] in libcudart.so.13
+memcheck access errors: 0
+e2e_bf16_off: reusing moe_offload/gh200/results/e2e_bf16_off.json
+---- e2e_bf16_on: python3 moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking --mode on --counts moe_offload/counts/bf16_calib.json --cpu-offload-gb 27 --load-cycles 1 --out moe_offload/gh200/results/e2e_bf16_on.json
+---- e2e_bf16_on: exit=0 (80s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=3803485) INFO 12-08 17:11:57 [expert_placement.py:265] MoE expert placement from moe_offload/counts/bf16_calib.json (global policy, cpu_offload_gb=27.0 GiB): 27.0 GiB of experts on GPU, 27.0 GiB on CPU, weighted GPU hit rate 0.8461. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 27.0 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:80/128@0.850 1:70/128@0.804 2:67/128@0.839 3:62/128@0.812 4:60/128@0.829 5:62/128@0.815 6:60/128@0.825 7:65/128@0.841 8:61/128@0.820 9:61/128@0.842 10:65/128@0.861 11:64/128@0.855 12:59/128@0.827 13:65/128@0.860 14:61/128@0.835 15:61/128@0.851 16:60/128@0.848 17:59/128@0.829 18:58/128@0.821 19:64/128@0.836 20:64/128@0.833 21:63/128@0.858 22:68/128@0.870 23:68/128@0.872 24:63/128@0.854 25:65/128@0.860 26:64/128@0.858 27:63/128@0.864 28:67/128@0.871 29:63/128@0.841 30:62/128@0.842 31:63/128@0.836 32:64/128@0.832 33:67/128@0.862 34:72/128@0.872 35:65/128@0.846 36:67/128@0.858 37:68/128@0.863 38:65/128@0.839 39:66/128@0.853 40:64/128@0.839 41:71/128@0.883 42:70/128@0.894 43:61/128@0.852 44:56/128@0.833 45:59/128@0.850 46:63/128@0.852 47:57/128@0.826
+ppl=6.554177 serve={'prompts': 64, 'gen_tokens': 16384, 'seconds': 10.31, 'gen_tok_s': 1589.0} -> moe_offload/gh200/results/e2e_bf16_on.json
+e2e_fp8_off: reusing moe_offload/gh200/results/e2e_fp8_off.json
+---- e2e_fp8_on: python3 moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --load-cycles 1 --out moe_offload/gh200/results/e2e_fp8_on.json
+---- e2e_fp8_on: exit=0 (63s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=3804090) INFO 12-08 17:13:15 [expert_placement.py:265] MoE expert placement from moe_offload/counts/fp8_calib.json (global policy, cpu_offload_gb=13.5 GiB): 13.5 GiB of experts on GPU, 13.5 GiB on CPU, weighted GPU hit rate 0.8454. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 13.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:79/128@0.843 1:70/128@0.803 2:67/128@0.838 3:62/128@0.811 4:60/128@0.828 5:63/128@0.819 6:58/128@0.814 7:66/128@0.845 8:61/128@0.819 9:62/128@0.846 10:65/128@0.860 11:64/128@0.855 12:59/128@0.826 13:65/128@0.859 14:63/128@0.845 15:61/128@0.850 16:60/128@0.847 17:58/128@0.824 18:59/128@0.826 19:64/128@0.835 20:64/128@0.832 21:63/128@0.858 22:68/128@0.870 23:67/128@0.865 24:63/128@0.854 25:65/128@0.859 26:65/128@0.863 27:63/128@0.864 28:66/128@0.865 29:62/128@0.835 30:62/128@0.841 31:63/128@0.835 32:65/128@0.837 33:68/128@0.868 34:71/128@0.866 35:66/128@0.851 36:67/128@0.857 37:68/128@0.863 38:65/128@0.839 39:67/128@0.858 40:63/128@0.833 41:71/128@0.883 42:70/128@0.893 43:60/128@0.846 44:55/128@0.826 45:59/128@0.849 46:64/128@0.856 47:56/128@0.820
+ppl=6.596175 serve={'prompts': 64, 'gen_tokens': 16384, 'seconds': 5.89, 'gen_tok_s': 2783.6} -> moe_offload/gh200/results/e2e_fp8_on.json
+e2e_mxfp4_off: reusing moe_offload/gh200/results/e2e_mxfp4_off.json
+---- e2e_mxfp4_on: python3 moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --load-cycles 3 --out moe_offload/gh200/results/e2e_mxfp4_on.json
+---- e2e_mxfp4_on: exit=0 (120s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=3804682) WARNING 12-08 17:14:08 [rocm.py:55] Failed to import from amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+(MainProcess pid=3804682) WARNING 12-08 17:14:08 [rocm.py:60] Failed to import from vllm._C with ModuleNotFoundError("No module named 'vllm._C'")
+(MainProcess pid=3804682) WARNING 12-08 17:14:08 [rocm.py:71] Failed to import from vllm._rocm_C with ModuleNotFoundError("No module named 'vllm._rocm_C'")
+(MainProcess pid=3804682) INFO 12-08 17:14:15 [expert_placement.py:265] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.04 GiB of experts on GPU, 4.99 GiB on CPU, weighted GPU hit rate 0.7817. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 1149 unaligned boundaries, effective GPU bytes +34461696 vs requested, 5.07 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:20/32@0.776 1:19/32@0.788 2:18/32@0.839 3:14/32@0.754 4:12/32@0.699 5:14/32@0.710 6:16/32@0.781 7:18/32@0.800 8:16/32@0.767 9:16/32@0.786 10:14/32@0.797 11:15/32@0.795 12:10/32@0.669 13:15/32@0.777 14:18/32@0.790 15:17/32@0.753 16:22/32@0.892 17:15/32@0.784 18:17/32@0.776 19:17/32@0.783 20:18/32@0.820 21:13/32@0.770 22:18/32@0.843 23:14/32@0.813
+(MainProcess pid=3804682) INFO 12-08 17:14:58 [expert_placement.py:265] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.04 GiB of experts on GPU, 4.99 GiB on CPU, weighted GPU hit rate 0.7817. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 1149 unaligned boundaries, effective GPU bytes +34461696 vs requested, 5.07 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:20/32@0.776 1:19/32@0.788 2:18/32@0.839 3:14/32@0.754 4:12/32@0.699 5:14/32@0.710 6:16/32@0.781 7:18/32@0.800 8:16/32@0.767 9:16/32@0.786 10:14/32@0.797 11:15/32@0.795 12:10/32@0.669 13:15/32@0.777 14:18/32@0.790 15:17/32@0.753 16:22/32@0.892 17:15/32@0.784 18:17/32@0.776 19:17/32@0.783 20:18/32@0.820 21:13/32@0.770 22:18/32@0.843 23:14/32@0.813
+(MainProcess pid=3804682) INFO 12-08 17:15:26 [expert_placement.py:265] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.04 GiB of experts on GPU, 4.99 GiB on CPU, weighted GPU hit rate 0.7817. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 1149 unaligned boundaries, effective GPU bytes +34461696 vs requested, 5.07 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:20/32@0.776 1:19/32@0.788 2:18/32@0.839 3:14/32@0.754 4:12/32@0.699 5:14/32@0.710 6:16/32@0.781 7:18/32@0.800 8:16/32@0.767 9:16/32@0.786 10:14/32@0.797 11:15/32@0.795 12:10/32@0.669 13:15/32@0.777 14:18/32@0.790 15:17/32@0.753 16:22/32@0.892 17:15/32@0.784 18:17/32@0.776 19:17/32@0.783 20:18/32@0.820 21:13/32@0.770 22:18/32@0.843 23:14/32@0.813
+ppl=198.296822 serve={'prompts': 64, 'gen_tokens': 15614, 'seconds': 5.0, 'gen_tok_s': 3123.8} -> moe_offload/gh200/results/e2e_mxfp4_on.json
+==== e2e comparison
+== bf16: /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking
+  PASS  placement == oracle
+  PASS  residency after load
+  PASS  residency after serving
+  PASS  greedy ids identical
+  PASS  ppl identical
+  PASS  no leak (live bytes 0)
+  greedy: 8/8 identical, first divergence [None, None, None, None, None, None, None, None], max |dlogprob| over common prefix 0
+  ppl off=6.554177 on=6.554177 (16368 tokens)
+  residency load=0/0/0/884736 serving=0/0/0/884736 (misplaced/not present/unbound VMAs/pages), GPU-node placed 27.00 GiB, samples []
+  oracle diff layers: []; GPU pairs 3072, expert bytes 9437184
+  off: load 68.6s, peak NVML used during load 91.9 GiB, peak HBM-node used 91.3 GiB, after load NVML 91.9 GiB
+  on: load 49.2s, peak NVML used during load 91.8 GiB, peak HBM-node used 91.2 GiB, after load NVML 91.8 GiB
+  serve off={'prompts': 64, 'gen_tokens': 16384, 'seconds': 4.0, 'gen_tok_s': 4097.2} on={'prompts': 64, 'gen_tokens': 16384, 'seconds': 10.31, 'gen_tok_s': 1589.0}
+  live bytes after teardown per cycle [0]; NVML/HBM-node after teardown [[1.8, 1.2]]
+== fp8: /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8
+  PASS  placement == oracle
+  PASS  residency after load
+  PASS  residency after serving
+  PASS  greedy ids identical
+  PASS  ppl identical
+  PASS  no leak (live bytes 0)
+  greedy: 8/8 identical, first divergence [None, None, None, None, None, None, None, None], max |dlogprob| over common prefix 0
+  ppl off=6.596175 on=6.596175 (16368 tokens)
+  residency load=0/0/0/442368 serving=0/0/0/442368 (misplaced/not present/unbound VMAs/pages), GPU-node placed 13.50 GiB, samples []
+  oracle diff layers: []; GPU pairs 3072, expert bytes 4718592
+  off: load 68.9s, peak NVML used during load 91.9 GiB, peak HBM-node used 91.3 GiB, after load NVML 91.9 GiB
+  on: load 36.4s, peak NVML used during load 91.9 GiB, peak HBM-node used 91.3 GiB, after load NVML 91.9 GiB
+  serve off={'prompts': 64, 'gen_tokens': 16384, 'seconds': 2.72, 'gen_tok_s': 6018.6} on={'prompts': 64, 'gen_tokens': 16384, 'seconds': 5.89, 'gen_tok_s': 2783.6}
+  live bytes after teardown per cycle [0]; NVML/HBM-node after teardown [[1.8, 1.2]]
+== mxfp4: /workspace/master-research/moe_measurement/gpt-oss-20b
+  PASS  placement == oracle
+  PASS  residency after load
+  PASS  residency after serving
+  PASS  greedy ids identical
+  PASS  ppl identical
+  PASS  no leak (live bytes 0)
+  greedy: 8/8 identical, first divergence [None, None, None, None, None, None, None, None], max |dlogprob| over common prefix 0
+  ppl off=198.296822 on=198.296822 (16368 tokens)
+  residency load=0/0/0/164232 serving=0/0/0/164232 (misplaced/not present/unbound VMAs/pages), GPU-node placed 5.07 GiB, samples []
+  oracle diff layers: []; GPU pairs 386, expert bytes 13219200
+  off: load 74.8s, peak NVML used during load 90.6 GiB, peak HBM-node used 90.0 GiB, after load NVML 90.6 GiB
+  on: load 37.8s, peak NVML used during load 90.6 GiB, peak HBM-node used 90.0 GiB, after load NVML 90.6 GiB
+  serve off={'prompts': 64, 'gen_tokens': 15614, 'seconds': 3.01, 'gen_tok_s': 5193.4} on={'prompts': 64, 'gen_tokens': 15614, 'seconds': 5.0, 'gen_tok_s': 3123.8}
+  live bytes after teardown per cycle [0, 0, 0]; NVML/HBM-node after teardown [[2.0, 1.4], [2.1, 1.5], [2.2, 1.6]]
+==== step2 done 2026-12-08T17:15:49+09:00

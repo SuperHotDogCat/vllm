@@ -1,0 +1,7 @@
+==== step8_bench 2026-12-08T18:57:35+09:00 host=gh1 commit=f07ca063
+---- mxfp4_base exit=0 (72s)
+BENCH {"args": {"model": "/workspace/master-research/moe_measurement/gpt-oss-20b", "mode": "base", "cpu_offload_gb": 0, "counts": null, "policy": "global", "label": "mxfp4_base", "repeats": 3, "skip_decode": false, "out": "moe_offload/gh200/results/step8_bench/mxfp4_base.json"}, "load_s": 32.8, "kv_tokens": 3208192, "decode": {"1": {"tok_s": 297.7, "runs": [283.2, 297.7, 297.9]}, "8": {"tok_s": 1445.6, "runs": [1445.6, 1441.1, 1445.8]}, "64": {"tok_s": 7181.0, "runs": [7011.8, 7233.4, 7181.0]}}, "prefill_2048x32": {"tok_s": 56655.9, "runs": [56306.3, 56713.5, 56655.9]}}
+---- mxfp4_uva_4.7 exit=0 (102s)
+(MainProcess pid=3839292) INFO 12-08 18:59:07 [uva.py:68] Total CPU offloaded parameters: 4.82
+BENCH {"args": {"model": "/workspace/master-research/moe_measurement/gpt-oss-20b", "mode": "uva", "cpu_offload_gb": 4.7, "counts": null, "policy": "global", "label": "mxfp4_uva_4.7", "repeats": 3, "skip_decode": false, "out": "moe_offload/gh200/results/step8_bench/mxfp4_uva_4.7.json"}, "load_s": 39.0, "kv_tokens": 3431424, "decode": {"1": {"tok_s": 208.3, "runs": [208.3, 208.3, 202.3]}, "8": {"tok_s": 628.3, "runs": [628.3, 628.3, 628.2]}, "64": {"tok_s": 3002.9, "runs": [2997.1, 3015.1, 3002.9]}}, "prefill_2048x32": {"tok_s": 40479.3, "runs": [40722.8, 40479.3, 40469.6]}}
+==== step8_bench done 2026-12-08T19:00:29+09:00

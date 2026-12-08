@@ -1,0 +1,23 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "mode": "on",
+  "counts": "moe_offload/counts/mxfp4_calib.json",
+  "cpu_offload_gb": 0.0,
+  "policy": "global",
+  "heldout": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/data/sharegpt_heldout.jsonl",
+  "wikitext": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/data/wikitext2_test.txt",
+  "out": "moe_offload/gh200/results/neg_no_budget.json",
+  "n_greedy": 8,
+  "max_tokens": 128,
+  "ppl_chunks": 16,
+  "ppl_len": 1024,
+  "serve_prompts": 64,
+  "serve_tokens": 256,
+  "load_cycles": 1,
+  "expect_error": "cpu_offload_gb must be > 0",
+  "engine_args": "{}"
+ },
+ "cycles": [],
+ "expect_error": "PASS: ValidationError: 1 validation error for OffloadConfig\n  Value error, cpu_offload_moe_counts: cpu_offload_gb must be > 0 [type=value_error, input_value=ArgsKwargs((), {'offload_... offload_params=set())}), input_type=ArgsKwargs]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+}
