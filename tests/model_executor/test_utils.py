@@ -129,6 +129,36 @@ def test_replace_parameter_keeps_object_by_default(
     assert layer.weight.untyped_storage().nbytes() >= 4 * 4 * 4
 
 
+@pytest.mark.parametrize(
+    "shape",
+    [(4, 4), (4, 2, 2), (2, 2, 2), (8, 2, 2)],
+    ids=["same", "equal", "smaller", "larger"],
+)
+def test_replace_parameter_reoffloads_result(shape: tuple[int, ...]) -> None:
+    """An offloaded parameter hands a result that did not fit, or that was
+    copied into its storage with another layout, to its offload hook."""
+    layer = torch.nn.Module()
+    layer.register_parameter("weight", torch.nn.Parameter(torch.zeros(4, 4)))
+    seen = []
+
+    def reoffload(t: torch.Tensor) -> torch.Tensor:
+        seen.append(t.data_ptr())
+        return t.clone()
+
+    layer.weight._vllm_reoffload = reoffload
+    old_data_ptr = layer.weight.data_ptr()
+    new_data = torch.ones(shape)
+
+    replace_parameter(layer, "weight", new_data)
+
+    assert torch.equal(layer.weight.data, new_data)
+    if shape == (4, 4):
+        assert seen == [] and layer.weight.data_ptr() == old_data_ptr
+        return
+    assert seen == [old_data_ptr if shape[0] <= 4 else new_data.data_ptr()]
+    assert layer.weight.data_ptr() not in (old_data_ptr, new_data.data_ptr())
+
+
 def test_replace_parameter_online_quantization_frees_source() -> None:
     layer = torch.nn.Module()
     layer.quant_method = type("Online", (), {"uses_meta_device": True})()

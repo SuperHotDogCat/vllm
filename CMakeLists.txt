@@ -551,6 +551,21 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
         SRCS "csrc/mamba/gdn_prefill_conv.cu"
         CUDA_ARCHS "10.3a")
     endif()
+    # NUMA-placed memory for Grace-based coherent CPU-GPU systems (GH200). It
+    # loads libnuma at run time, so only the build needs numa.h and numaif.h.
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+      include(CheckIncludeFileCXX)
+      check_include_file_cxx(numa.h VLLM_HAVE_NUMA_H)
+      check_include_file_cxx(numaif.h VLLM_HAVE_NUMAIF_H)
+      if(VLLM_HAVE_NUMA_H AND VLLM_HAVE_NUMAIF_H)
+        list(APPEND VLLM_STABLE_EXT_SRC "csrc/numa_placed_memory.cu")
+        set(VLLM_NUMA_PLACED_MEMORY ON)
+        message(STATUS "Building NUMA placed memory")
+      else()
+        message(STATUS "Not building NUMA placed memory: numa.h or numaif.h "
+                       "not found (install libnuma-dev or numactl-devel)")
+      endif()
+    endif()
   endif()
 
   if(VLLM_GPU_LANG STREQUAL "HIP")
@@ -997,6 +1012,9 @@ if(VLLM_GPU_LANG STREQUAL "CUDA" OR VLLM_GPU_LANG STREQUAL "HIP")
     # Needed by CUTLASS kernels
     target_compile_definitions(_C_stable_libtorch PRIVATE
       CUTLASS_ENABLE_DIRECT_CUDA_DRIVER_CALL=1)
+    if(VLLM_NUMA_PLACED_MEMORY)
+      target_link_libraries(_C_stable_libtorch PRIVATE ${CMAKE_DL_LIBS})
+    endif()
   elseif(VLLM_GPU_LANG STREQUAL "HIP")
     target_compile_definitions(_C_stable_libtorch PRIVATE USE_ROCM)
   endif()

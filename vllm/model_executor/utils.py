@@ -277,9 +277,12 @@ def replace_parameter(
             new_data = _in_own_storage(
                 old_param, new_tensor, whole_storage=hasattr(old_param, "_ckpt")
             )
-            # an offloaded parameter keeps a result that did not fit offloaded
+            # an offloaded parameter keeps a result that did not fit, or that
+            # changed layout in place, offloaded the same way
             reoffload = getattr(old_param, "_vllm_reoffload", None)
-            if reoffload is not None and new_data is new_tensor:
+            if reoffload is not None and (
+                new_data is new_tensor or new_data.shape != old_param.shape
+            ):
                 new_data = reoffload(new_data)
             old_param.data = new_data
         for attr_name, attr in new_tensor_attrs.items():
