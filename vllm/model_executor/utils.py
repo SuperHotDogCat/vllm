@@ -137,6 +137,10 @@ def storage_view(
     return view.set_(storage, offset, shape, stride)
 
 
+def _same_storage(a: torch.Tensor, b: torch.Tensor) -> bool:
+    return a.untyped_storage().data_ptr() == b.untyped_storage().data_ptr()
+
+
 def _in_own_storage(
     old: torch.Tensor, new: torch.Tensor, whole_storage: bool = False
 ) -> torch.Tensor:
@@ -165,12 +169,7 @@ def _in_own_storage(
             and _extent(old) == old.numel()
             and new.numel() * size <= old.numel() * old.element_size()
         )
-    if (
-        not fits
-        or old.device != new.device
-        or new.untyped_storage().data_ptr() == storage.data_ptr()
-        or offset % size
-    ):
+    if not fits or old.device != new.device or _same_storage(new, old) or offset % size:
         return new
     view = storage_view(storage, offset // size, new.shape, new.stride(), new.dtype)
     return view.copy_(new)
@@ -258,9 +257,11 @@ def replace_parameter(
             new_data = _in_own_storage(
                 old_param, new_tensor, whole_storage=hasattr(old_param, "_ckpt")
             )
-            # an offloaded parameter keeps its result offloaded the same way
+            # an offloaded parameter keeps a result in new storage offloaded
             reoffload = getattr(old_param, "_vllm_reoffload", None)
-            old_param.data = new_data if reoffload is None else reoffload(new_data)
+            if reoffload is not None and not _same_storage(new_data, old_param):
+                new_data = reoffload(new_data)
+            old_param.data = new_data
         for attr_name, attr in new_tensor_attrs.items():
             setattr(old_param, attr_name, attr)
         return

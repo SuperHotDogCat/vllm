@@ -55,6 +55,7 @@ from vllm.config import (
     LoRAConfig,
     MambaConfig,
     ModelConfig,
+    MoEPlacementOffloadConfig,
     MultiModalConfig,
     ObservabilityConfig,
     OffloadConfig,
@@ -587,8 +588,9 @@ class EngineArgs:
     offload_backend: str = OffloadConfig.offload_backend
     cpu_offload_gb: float = UVAOffloadConfig.cpu_offload_gb
     cpu_offload_params: set[str] = get_field(UVAOffloadConfig, "cpu_offload_params")
-    cpu_offload_moe_counts: str | None = UVAOffloadConfig.cpu_offload_moe_counts
-    cpu_offload_moe_policy: MoEPlacementPolicy = UVAOffloadConfig.cpu_offload_moe_policy
+    cpu_offload_moe_counts: str | None = MoEPlacementOffloadConfig.counts
+    cpu_offload_moe_policy: MoEPlacementPolicy = MoEPlacementOffloadConfig.policy
+    cpu_offload_moe_gpu_experts: int | None = MoEPlacementOffloadConfig.gpu_experts
     offload_group_size: int = PrefetchOffloadConfig.offload_group_size
     offload_num_in_group: int = PrefetchOffloadConfig.offload_num_in_group
     offload_prefetch_step: int = PrefetchOffloadConfig.offload_prefetch_step
@@ -1478,6 +1480,7 @@ class EngineArgs:
         offload_kwargs = get_kwargs(OffloadConfig)
         uva_kwargs = get_kwargs(UVAOffloadConfig)
         prefetch_kwargs = get_kwargs(PrefetchOffloadConfig)
+        moe_placement_kwargs = get_kwargs(MoEPlacementOffloadConfig)
         offload_group = parser.add_argument_group(
             title="OffloadConfig",
             description=OffloadConfig.__doc__,
@@ -1490,10 +1493,13 @@ class EngineArgs:
             "--cpu-offload-params", **uva_kwargs["cpu_offload_params"]
         )
         offload_group.add_argument(
-            "--cpu-offload-moe-counts", **uva_kwargs["cpu_offload_moe_counts"]
+            "--cpu-offload-moe-counts", **moe_placement_kwargs["counts"]
         )
         offload_group.add_argument(
-            "--cpu-offload-moe-policy", **uva_kwargs["cpu_offload_moe_policy"]
+            "--cpu-offload-moe-policy", **moe_placement_kwargs["policy"]
+        )
+        offload_group.add_argument(
+            "--cpu-offload-moe-gpu-experts", **moe_placement_kwargs["gpu_experts"]
         )
         offload_group.add_argument(
             "--offload-group-size",
@@ -2271,6 +2277,29 @@ class EngineArgs:
             cfg = json.loads(cfg)
         return WatermarkConfig(**cfg)
 
+    def create_offload_config(self) -> OffloadConfig:
+        # --cpu-offload-gb is the budget of MoE expert placement when it is on
+        moe_placement = self.cpu_offload_moe_counts is not None
+        return OffloadConfig(
+            offload_backend=self.offload_backend,
+            uva=UVAOffloadConfig(
+                cpu_offload_gb=0 if moe_placement else self.cpu_offload_gb,
+                cpu_offload_params=self.cpu_offload_params,
+            ),
+            moe_placement=MoEPlacementOffloadConfig(
+                counts=self.cpu_offload_moe_counts,
+                policy=self.cpu_offload_moe_policy,
+                cpu_offload_gb=self.cpu_offload_gb if moe_placement else 0,
+                gpu_experts=self.cpu_offload_moe_gpu_experts,
+            ),
+            prefetch=PrefetchOffloadConfig(
+                offload_group_size=self.offload_group_size,
+                offload_num_in_group=self.offload_num_in_group,
+                offload_prefetch_step=self.offload_prefetch_step,
+                offload_params=self.offload_params,
+            ),
+        )
+
     def create_structured_outputs_config(self) -> StructuredOutputsConfig:
         """Merge frontend parser flags into the structured outputs config.
 
@@ -2950,21 +2979,7 @@ class EngineArgs:
                 self.max_cudagraph_capture_size
             )
 
-        offload_config = OffloadConfig(
-            offload_backend=self.offload_backend,
-            uva=UVAOffloadConfig(
-                cpu_offload_gb=self.cpu_offload_gb,
-                cpu_offload_params=self.cpu_offload_params,
-                cpu_offload_moe_counts=self.cpu_offload_moe_counts,
-                cpu_offload_moe_policy=self.cpu_offload_moe_policy,
-            ),
-            prefetch=PrefetchOffloadConfig(
-                offload_group_size=self.offload_group_size,
-                offload_num_in_group=self.offload_num_in_group,
-                offload_prefetch_step=self.offload_prefetch_step,
-                offload_params=self.offload_params,
-            ),
-        )
+        offload_config = self.create_offload_config()
 
         if self.gdn_prefill_backend is not None:
             self.additional_config["gdn_prefill_backend"] = self.gdn_prefill_backend

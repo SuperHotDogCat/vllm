@@ -12,11 +12,11 @@ DLPack deleter only, after the device is idle.
 
 import ctypes
 import errno
+import mmap
 import os
-import platform
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, partial
 
 import torch
 
@@ -26,47 +26,31 @@ from vllm.model_executor.offloader.moe_placement import (
     gpu_bytes,
     page_ranges,
 )
+from vllm.utils.extensible_tensor import uint8_tensor_from_ptr
+from vllm.utils.host_memory import pin_tensor, unpin_tensor
+from vllm.utils.numa_utils import get_libnuma
 
 logger = init_logger(__name__)
 
-PAGE_SIZE = os.sysconf("SC_PAGESIZE")
-_PROT_RW = 0x1 | 0x2
-_MAP_PRIVATE_ANONYMOUS = 0x02 | 0x20
-_MADV_NOHUGEPAGE, _MADV_POPULATE_WRITE = 15, 23
+PAGE_SIZE = mmap.PAGESIZE
+_MADV_POPULATE_WRITE = getattr(mmap, "MADV_POPULATE_WRITE", 23)
 _MPOL_BIND, _MPOL_MF_STRICT = 2, 1
-_SYSCALLS = {
-    "aarch64": {"mbind": 235, "move_pages": 239},
-    "x86_64": {"mbind": 237, "move_pages": 279},
-}
-_CU_ATTR = {"pageable_access": 88, "host_page_tables": 100, "host_numa_id": 134}
 _MAX_NODES = 1024
-_KDL_CUDA, _KDL_UINT = 2, 1
 
 
 @dataclass(frozen=True)
 class NumaNodes:
-    """NUMA nodes of a GPU's own memory and of its nearest CPU memory."""
+    """A GPU and the NUMA nodes of its own memory and of its nearest CPU memory."""
 
+    device: int
     gpu: int
     cpu: int
 
 
-@cache
-def _libc() -> ctypes.CDLL:
-    libc = ctypes.CDLL(None, use_errno=True)
-    libc.mmap.restype = ctypes.c_void_p
-    libc.mmap.argtypes = [
-        ctypes.c_void_p,
-        ctypes.c_size_t,
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_int,
-        ctypes.c_long,
-    ]
-    libc.munmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-    libc.madvise.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
-    libc.syscall.restype = ctypes.c_long
-    return libc
+def _libnuma() -> ctypes.CDLL:
+    if (libnuma := get_libnuma()) is None:
+        raise RuntimeError("MoE expert placement needs libnuma (libnuma.so.1)")
+    return libnuma
 
 
 def _os_error(call: str) -> OSError:
@@ -76,28 +60,19 @@ def _os_error(call: str) -> OSError:
     )
 
 
-def _syscall(name: str) -> int:
-    machine = platform.machine()
-    if machine not in _SYSCALLS:
-        raise RuntimeError(f"NUMA expert placement does not support {machine}")
-    return _SYSCALLS[machine][name]
-
-
 def _mbind(addr: int, length: int, node: int, flags: int) -> None:
     assert addr % PAGE_SIZE == 0 and length % PAGE_SIZE == 0 and length > 0
     mask = (ctypes.c_ulong * (_MAX_NODES // 64))()
     mask[node // 64] |= 1 << (node % 64)
-    call = f"mbind(addr=0x{addr:x}, len={length}, MPOL_BIND, node={node})"
-    if _libc().syscall(
-        _syscall("mbind"),
+    if _libnuma().mbind(
         ctypes.c_void_p(addr),
-        ctypes.c_size_t(length),
-        _MPOL_BIND,
+        ctypes.c_ulong(length),
+        ctypes.c_int(_MPOL_BIND),
         mask,
         ctypes.c_ulong(_MAX_NODES + 1),
-        flags,
+        ctypes.c_uint(flags),
     ):
-        raise _os_error(call)
+        raise _os_error(f"mbind(addr=0x{addr:x}, len={length}, MPOL_BIND, {node=})")
 
 
 def _page_nodes(addr: int, length: int) -> list[int]:
@@ -109,24 +84,12 @@ def _page_nodes(addr: int, length: int) -> list[int]:
         base = addr + first * PAGE_SIZE
         pages = (ctypes.c_void_p * n)(*range(base, base + n * PAGE_SIZE, PAGE_SIZE))
         status = (ctypes.c_int * n)()
-        if _libc().syscall(
-            _syscall("move_pages"), 0, ctypes.c_ulong(n), pages, None, status, 0
+        if _libnuma().move_pages(
+            ctypes.c_int(0), ctypes.c_ulong(n), pages, None, status, ctypes.c_int(0)
         ):
             raise _os_error(f"move_pages(addr=0x{base:x}, pages={n})")
         nodes.extend(status)
     return nodes
-
-
-def _cuda_attr(device: int, name: str) -> int:
-    value = ctypes.c_int()
-    rc = ctypes.CDLL("libcuda.so.1").cuDeviceGetAttribute(
-        ctypes.byref(value), _CU_ATTR[name], device
-    )
-    if rc:
-        raise RuntimeError(
-            f"cuDeviceGetAttribute({name}, device={device}) -> CUresult {rc}"
-        )
-    return value.value
 
 
 @cache
@@ -137,105 +100,65 @@ def device_numa_nodes(device: int) -> NumaNodes:
     from vllm.utils.import_utils import import_pynvml
 
     pynvml = import_pynvml()
-
-    if not (
-        _cuda_attr(device, "pageable_access") and _cuda_attr(device, "host_page_tables")
-    ):
-        raise RuntimeError(
-            "--cpu-offload-moe-counts needs a GPU that reads pageable CPU memory "
-            "through ATS (e.g. GH200); this device does not."
-        )
     pynvml.nvmlInit()
     try:
-        physical = current_platform.visible_device_id_to_physical_device_id(device)
+        physical = current_platform.device_id_to_physical_device_id(device)
         handle = pynvml.nvmlDeviceGetHandleByIndex(physical)
         gpu = pynvml.nvmlDeviceGetNumaNodeId(handle)
     finally:
         pynvml.nvmlShutdown()
-    cpu = _cuda_attr(device, "host_numa_id")
-    node_dir = f"/sys/devices/system/node/node{gpu}"
-    has_memory = gpu >= 0 and os.path.isdir(node_dir)
+    cpu = current_platform.get_device_numa_node(device)
+    meminfo = f"/sys/devices/system/node/node{gpu}/meminfo"
+    has_memory = gpu >= 0 and gpu != cpu and os.path.exists(meminfo)
     if has_memory:
-        with open(f"{node_dir}/meminfo") as f:
+        with open(meminfo) as f:
             has_memory = int(f.read().split("MemTotal:")[1].split()[0]) > 0
-    if not has_memory or cpu < 0:
+    if not has_memory or cpu is None:
         raise RuntimeError(
             f"--cpu-offload-moe-counts needs the GPU memory onlined as a NUMA node "
             f"(GPU node {gpu}, CPU node {cpu}): load the NVIDIA driver with "
             "NVreg_CoherentGPUMemoryMode=numa (the CDMM default does not expose it)."
         )
-    return NumaNodes(gpu=gpu, cpu=cpu)
+    return NumaNodes(device=device, gpu=gpu, cpu=cpu)
 
 
-class _DLDevice(ctypes.Structure):
-    _fields_ = [("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32)]
-
-
-class _DLDataType(ctypes.Structure):
-    _fields_ = [
-        ("code", ctypes.c_uint8),
-        ("bits", ctypes.c_uint8),
-        ("lanes", ctypes.c_uint16),
-    ]
-
-
-class _DLTensor(ctypes.Structure):
-    _fields_ = [
-        ("data", ctypes.c_void_p),
-        ("device", _DLDevice),
-        ("ndim", ctypes.c_int32),
-        ("dtype", _DLDataType),
-        ("shape", ctypes.POINTER(ctypes.c_int64)),
-        ("strides", ctypes.POINTER(ctypes.c_int64)),
-        ("byte_offset", ctypes.c_uint64),
-    ]
-
-
-class _DLManagedTensor(ctypes.Structure):
-    pass
-
-
-_DELETER = ctypes.CFUNCTYPE(None, ctypes.POINTER(_DLManagedTensor))
-_DLManagedTensor._fields_ = [
-    ("dl_tensor", _DLTensor),
-    ("manager_ctx", ctypes.c_void_p),
-    ("deleter", _DELETER),
-]
-_pycapsule_new = ctypes.pythonapi.PyCapsule_New
-_pycapsule_new.restype = ctypes.py_object
-_pycapsule_new.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
-
-
-@dataclass
+@dataclass(eq=False)
 class _Mapping:
-    """One mmap'd range; owned by the DLPack capsule of its tensor."""
+    """One anonymous mapping; released only when torch frees its tensor."""
 
-    addr: int
-    size: int  # page-rounded mapped bytes
-    nbytes: int  # tensor bytes
-    device: int
+    buf: mmap.mmap
     nodes: NumaNodes
     on_gpu: tuple[bool, ...]
     slab: int
-    ranges: list[PageRange] = field(default_factory=list)
+    ranges: list[PageRange]
+    size: int = 0  # page-rounded mapped bytes
+    addr: int = 0
     registered: bool = False
+
+    def __post_init__(self) -> None:
+        self.size = len(self.buf)
+        self.addr = self.host_view().data_ptr()
+
+    def host_view(self) -> torch.Tensor:
+        return torch.frombuffer(self.buf, dtype=torch.uint8)
 
     def bind(self) -> None:
         for r in self.ranges:
             node = self.nodes.gpu if r.on_gpu else self.nodes.cpu
             _mbind(self.addr + r.begin, r.end - r.begin, node, _MPOL_MF_STRICT)
 
-    def register(self, register: bool) -> None:
-        cudart = torch.cuda.cudart()
-        with torch.accelerator.device_index(self.device):
-            if register:
-                err = cudart.cudaHostRegister(self.addr, self.size, 0)
-            else:
-                err = cudart.cudaHostUnregister(self.addr)
-        call = "cudaHostRegister" if register else "cudaHostUnregister"
-        if int(err) != 0:
-            raise RuntimeError(f"{call}(0x{self.addr:x}, {self.size}) -> {err}")
-        self.registered = register
+    def madvise(self, option: int, name: str) -> None:
+        try:
+            self.buf.madvise(option)
+        except OSError as e:
+            e.add_note(f"madvise(0x{self.addr:x}, {self.size}, {name}) {self.nodes}")
+            raise
+
+    def register(self) -> None:
+        # Triton validates pointers; ATS reads do not need the registration.
+        with torch.accelerator.device_index(self.nodes.device):
+            pin_tensor(self.host_view())
+        self.registered = True
 
 
 @dataclass
@@ -256,9 +179,7 @@ class ResidencyReport:
 
 
 _live: dict[int, _Mapping] = {}
-_capsules: dict[int, tuple] = {}
 _deferred: list[_Mapping] = []
-_retired: list[tuple] = []  # deleter callbacks must outlive their own call
 COUNTERS = {"mapped": 0, "released": 0}
 
 
@@ -267,17 +188,15 @@ def live_bytes() -> int:
 
 
 def _unmap(m: _Mapping) -> None:
-    torch.accelerator.synchronize(m.device)  # queued kernels may still read it
+    torch.accelerator.synchronize(m.nodes.device)  # queued kernels may read it
     if m.registered:
-        m.register(False)
-    if _libc().munmap(m.addr, m.size):
-        raise _os_error(f"munmap(0x{m.addr:x}, {m.size})")
+        unpin_tensor(m.host_view())
+    m.buf.close()
     COUNTERS["released"] += m.size
 
 
-def _release(key: int) -> None:
-    _retired.append(_capsules.pop(key))
-    m = _live.pop(_retired[-1][0])
+def _release(addr: int) -> None:
+    m = _live.pop(addr)
     if torch.cuda.is_current_stream_capturing():
         _deferred.append(m)  # synchronizing would invalidate the capture
     else:
@@ -287,87 +206,60 @@ def _release(key: int) -> None:
 def flush_deferred_releases() -> None:
     while _deferred:
         _unmap(_deferred.pop())
-    _retired.clear()
 
 
-def _as_cuda_tensor(m: _Mapping) -> torch.Tensor:
-    shape = (ctypes.c_int64 * 1)(m.nbytes)
-    managed = _DLManagedTensor()
-    managed.dl_tensor = _DLTensor(
-        m.addr,
-        _DLDevice(_KDL_CUDA, m.device),
-        1,
-        _DLDataType(_KDL_UINT, 8, 1),
-        shape,
-        None,
-        0,
-    )
-    key = ctypes.addressof(managed)
-    managed.deleter = _DELETER(lambda _: _release(key))
-    _capsules[key] = (m.addr, managed, shape, managed.deleter)
-    return torch.utils.dlpack.from_dlpack(_pycapsule_new(key, b"dltensor", None))
-
-
-def _expert_slab(t: torch.Tensor) -> int:
-    """Bytes of one expert if `t` stores its experts as consecutive dense slabs."""
-    per_expert = t[0] if t.shape[0] else t
+def expert_slab(t: torch.Tensor) -> int | None:
+    """Bytes of one expert if `t` stores its experts as consecutive dense slabs
+    along dim 0, else None."""
+    if t.dim() < 2 or not t.shape[0]:
+        return None
+    per_expert = t[0]
     extent = 1 + sum(
         (s - 1) * st for s, st in zip(per_expert.shape, per_expert.stride())
     )
     slab = t.stride(0) * t.element_size()
-    if (
-        t.dim() < 2
-        or extent != per_expert.numel()
-        or slab != t[0].numel() * t.element_size()
-    ):
-        raise ValueError(
-            f"tensor of shape {tuple(t.shape)} and strides {t.stride()} is not "
-            "expert-major with dense expert slabs"
-        )
-    return slab
+    dense = extent == per_expert.numel() and slab == per_expert.nbytes
+    return slab if dense else None
 
 
 def place_experts(
     src: torch.Tensor, on_gpu: Sequence[bool], nodes: NumaNodes
 ) -> torch.Tensor:
     """A copy of expert-major `src` whose expert `i` lives in GPU memory iff
-    `on_gpu[i]`, with the same shape and strides; `src` if already so."""
-    m = _placement(src)
-    if m is not None and m.on_gpu == tuple(on_gpu) and m.nodes == nodes:
+    `on_gpu[i]`, with the same shape and strides; `src` if already so. A CPU
+    `src` is copied by the CPU, so placing it needs no other GPU memory."""
+    if is_placed(src, on_gpu, nodes):
         return src
     flush_deferred_releases()
-    if src.shape[0] != len(on_gpu):
-        raise ValueError(f"{len(on_gpu)} placements for {src.shape[0]} experts")
-    slab = _expert_slab(src)
-    nbytes = slab * len(on_gpu)
+    if (slab := expert_slab(src)) is None or src.shape[0] != len(on_gpu):
+        raise ValueError(
+            f"tensor of shape {tuple(src.shape)} and strides {src.stride()} does "
+            f"not hold {len(on_gpu)} experts as dense slabs along dim 0"
+        )
     ranges = page_ranges(slab, on_gpu, PAGE_SIZE)
-    size = ranges[-1].end
-    addr = _libc().mmap(None, size, _PROT_RW, _MAP_PRIVATE_ANONYMOUS, -1, 0)
-    if addr in (None, ctypes.c_void_p(-1).value):
-        raise _os_error(f"mmap(len={size})")
-    m = _Mapping(
-        addr, size, nbytes, src.device.index, nodes, tuple(on_gpu), slab, ranges
-    )
-    COUNTERS["mapped"] += size
+    buf = mmap.mmap(-1, ranges[-1].end, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+    m = _Mapping(buf, nodes, tuple(on_gpu), slab, ranges)
+    COUNTERS["mapped"] += m.size
     try:
         # Huge pages would be faulted whole onto one node before binding.
-        if _libc().madvise(addr, size, _MADV_NOHUGEPAGE):
-            raise _os_error(f"madvise(0x{addr:x}, {size}, MADV_NOHUGEPAGE)")
+        m.madvise(mmap.MADV_NOHUGEPAGE, "MADV_NOHUGEPAGE")
         m.bind()
-        if _libc().madvise(addr, size, _MADV_POPULATE_WRITE):
-            raise _os_error(
-                f"madvise(0x{addr:x}, {size}, MADV_POPULATE_WRITE) on nodes {nodes}"
-            )
-        m.register(True)
+        m.madvise(_MADV_POPULATE_WRITE, "MADV_POPULATE_WRITE")
+        m.register()
         m.bind()  # cudaHostRegister replaced the policy with one preferring the CPU
-        _live[addr] = m
-        flat = _as_cuda_tensor(m)
+        _live[m.addr] = m
+        flat = uint8_tensor_from_ptr(
+            m.addr, slab * len(on_gpu), nodes.device, partial(_release, m.addr)
+        )
     except BaseException:
-        _live.pop(addr, None)
+        _live.pop(m.addr, None)
         _unmap(m)
         raise
     dst = flat.view(src.dtype).as_strided(src.shape, src.stride())
-    return dst.copy_(src)
+    if src.is_cuda:
+        return dst.copy_(src)
+    m.host_view().view(src.dtype).as_strided(src.shape, src.stride()).copy_(src)
+    return dst
 
 
 def _mapping_of(t: torch.Tensor) -> _Mapping | None:
@@ -378,23 +270,27 @@ def _mapping_of(t: torch.Tensor) -> _Mapping | None:
 def _placement(t: torch.Tensor) -> _Mapping | None:
     """The mapping `t` spans with the expert slabs it was placed for."""
     m = _mapping_of(t)
-    if m is None or t.data_ptr() != m.addr or t.shape[0] != len(m.on_gpu):
+    if m is None or t.data_ptr() != m.addr or expert_slab(t) != m.slab:
         return None
-    try:
-        return m if _expert_slab(t) == m.slab else None
-    except ValueError:
-        return None
+    return m if t.shape[0] == len(m.on_gpu) else None
 
 
-def is_placed(t: torch.Tensor) -> bool:
-    return _placement(t) is not None
+def is_mapped(t: torch.Tensor) -> bool:
+    """Whether `t` is in placed memory (of any expert mask)."""
+    return _mapping_of(t) is not None
+
+
+def is_placed(t: torch.Tensor, on_gpu: Sequence[bool], nodes: NumaNodes) -> bool:
+    """Whether expert `i` of `t` lives in GPU memory iff `on_gpu[i]`."""
+    m = _placement(t)
+    return m is not None and m.on_gpu == tuple(on_gpu) and m.nodes == nodes
 
 
 def effective_gpu_bytes(t: torch.Tensor) -> int:
     """Bytes of placed `t` bound to GPU memory, after page rounding."""
     m = _mapping_of(t)
     assert m is not None
-    return gpu_bytes(m.ranges, m.nbytes)
+    return gpu_bytes(m.ranges, m.slab * len(m.on_gpu))
 
 
 def residency() -> ResidencyReport:

@@ -8,12 +8,14 @@ import torch
 import torch.nn as nn
 
 import vllm.envs as envs
+from vllm.model_executor.model_loader.utils import device_loading_context
 from vllm.model_executor.offloader import (
     PrefetchOffloader,
     UVAOffloader,
     get_offloader,
     set_offloader,
 )
+from vllm.model_executor.utils import replace_parameter
 from vllm.v1.worker.gpu.model_runner import GPUModelRunner
 
 from ...utils import compare_two_settings
@@ -65,23 +67,48 @@ def test_uva_offloader_skips_meta_weights():
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
-@pytest.mark.parametrize("disable_uva", [False, True])
-def test_uva_offloader_keeps_repacked_weights_offloaded(monkeypatch, disable_uva):
-    """A weight repacked with another layout after loading stays offloaded."""
-    from vllm.model_executor.utils import replace_parameter
-
-    monkeypatch.setattr(envs, "VLLM_WEIGHT_OFFLOADING_DISABLE_UVA", disable_uva)
+@pytest.mark.parametrize("new_param", [False, True], ids=["repacked", "new-param"])
+def test_uva_offloaded_weight_stays_offloaded_after_repack(new_param):
+    """A weight that post-load processing repacks into a larger tensor, or
+    replaces with a new parameter, is read from CPU memory afterwards, so no
+    GPU copy is kept (a reference taken then, as `store_params_in_triton`
+    does, holds no GPU memory either)."""
     offloader = UVAOffloader(cpu_offload_max_bytes=1 << 30)
     layer = nn.Linear(8, 8, bias=False, device="cuda")
     offloader.wrap_modules(iter([layer]))
-    offloaded = layer.weight.device
     allocated = torch.accelerator.memory_allocated()
+    repacked = torch.arange(128.0).view(4, 32)
 
-    replace_parameter(layer, "weight", torch.arange(128.0, device="cuda").view(4, 32))
+    with device_loading_context(layer, torch.device("cuda")):
+        if new_param:
+            layer.weight = nn.Parameter(repacked.cuda(), requires_grad=False)
+        else:
+            replace_parameter(layer, "weight", repacked.cuda())
+            alias = layer.weight.data
+            assert torch.equal(alias.cpu(), repacked)
 
-    assert layer.weight.device == offloaded
-    assert torch.equal(layer.weight.cpu(), torch.arange(128.0).view(4, 32))
-    assert torch.accelerator.memory_allocated() == allocated  # no GPU copy kept
+    assert layer.weight._vllm_is_uva_offloaded
+    assert torch.equal(layer.weight.cpu(), repacked)
+    assert torch.accelerator.memory_allocated() == allocated
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+def test_non_uva_offloaded_weight_stays_on_device_while_processing(monkeypatch):
+    """Without UVA, offloaded weights are processed on the GPU and moved back
+    afterwards, so a repacked result is not moved to the CPU mid-processing
+    (FP8 Marlin goes on to use `layer.weight` on the GPU)."""
+    monkeypatch.setattr(envs, "VLLM_WEIGHT_OFFLOADING_DISABLE_UVA", True)
+    offloader = UVAOffloader(cpu_offload_max_bytes=1 << 30)
+    layer = nn.Linear(8, 8, bias=False, device="cuda")
+    offloader.wrap_modules(iter([layer]))
+    repacked = torch.arange(128.0).view(4, 32)
+
+    with device_loading_context(layer, torch.device("cuda")):
+        replace_parameter(layer, "weight", repacked.cuda())
+        assert layer.weight.is_cuda
+
+    assert layer.weight.device.type == "cpu"
+    assert torch.equal(layer.weight, repacked)
 
 
 @pytest.mark.parametrize(

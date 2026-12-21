@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 from vllm.config.utils import CompileFactors, config, get_compile_factors
 
-OffloadBackend = Literal["auto", "uva", "prefetch"]
+OffloadBackend = Literal["auto", "uva", "prefetch", "moe_placement"]
 MoEPlacementPolicy = Literal["global", "per-layer"]
 
 
@@ -30,6 +30,8 @@ class UVAOffloadConfig:
     Note that this requires fast CPU-GPU interconnect, as part of the model is
     loaded from CPU memory to GPU memory on the fly in each model forward pass.
     This uses UVA (Unified Virtual Addressing) for zero-copy access.
+    With `--cpu-offload-moe-counts`, it is the budget of MoE expert placement
+    instead (`MoEPlacementOffloadConfig.cpu_offload_gb`).
     """
 
     cpu_offload_params: set[str] = Field(default_factory=set)
@@ -43,21 +45,6 @@ class UVAOffloadConfig:
             - "expert" or "w2" will NOT match (must be exact segments).
     This allows distinguishing parameters like "w2_weight" and "w2_weight_scale".
     """
-
-    cpu_offload_moe_counts: str | None = None
-    """Path to MoE routing counts, JSON `{layer_id: {expert_id: count}}`, with
-    absolute decoder block indices as layer ids and global expert ids, as
-    returned by `--enable-return-routed-experts`; missing experts count as 0.
-    When set, `cpu_offload_gb` applies to routed MoE expert weights only: per
-    GPU, the least-routed experts holding at least that many GiB are read from
-    CPU memory in place and all other weights stay in GPU memory. Needs a GPU
-    whose memory the driver exposes as a NUMA node (GH200 with
-    `NVreg_CoherentGPUMemoryMode=numa`)."""
-
-    cpu_offload_moe_policy: MoEPlacementPolicy = "global"
-    """How `cpu_offload_moe_counts` picks the experts kept in GPU memory:
-    "global" keeps the most-routed (layer, expert) pairs over all layers;
-    "per-layer" keeps the same number of most-routed experts in every layer."""
 
 
 @config
@@ -93,6 +80,36 @@ class PrefetchOffloadConfig:
 
 
 @config
+class MoEPlacementOffloadConfig:
+    """Configuration for count-based placement of routed MoE experts.
+
+    Inside each expert weight tensor, the least-routed experts are read from
+    CPU memory in place and the others stay in GPU memory, so MoE kernels run
+    unchanged. Needs a GPU whose memory the driver exposes as a NUMA node
+    (GH200 with `NVreg_CoherentGPUMemoryMode=numa`) and libnuma.
+    """
+
+    counts: str | None = None
+    """Path to MoE routing counts, JSON `{layer_id: {expert_id: count}}`, with
+    absolute decoder block indices as layer ids and global expert ids, as
+    returned by `--enable-return-routed-experts`; missing experts count as 0.
+    Setting it enables MoE expert placement."""
+
+    policy: MoEPlacementPolicy = "global"
+    """How the experts kept in GPU memory are picked: "global" keeps the
+    most-routed (layer, expert) pairs over all layers; "per-layer" keeps the
+    same number of most-routed experts in every layer."""
+
+    cpu_offload_gb: float = Field(default=0, ge=0)
+    """GiB of routed expert weights read from CPU memory, per GPU, rounded up
+    to whole experts. Set through `--cpu-offload-gb`."""
+
+    gpu_experts: int | None = Field(default=None, ge=0)
+    """Number of (layer, expert) pairs kept in GPU memory, per GPU, instead of
+    a `cpu_offload_gb` budget."""
+
+
+@config
 class OffloadConfig:
     """Configuration for model weight offloading to reduce GPU memory usage."""
 
@@ -102,6 +119,8 @@ class OffloadConfig:
       (prefetch if offload_group_size > 0, uva if cpu_offload_gb > 0).
     - "uva": UVA (Unified Virtual Addressing) zero-copy offloading.
     - "prefetch": Async prefetch with group-based layer offloading.
+    - "moe_placement": Count-based placement of routed MoE experts between GPU
+      and CPU memory (selected by "auto" when `moe_placement.counts` is set).
     """
 
     uva: UVAOffloadConfig = Field(default_factory=UVAOffloadConfig)
@@ -109,6 +128,20 @@ class OffloadConfig:
 
     prefetch: PrefetchOffloadConfig = Field(default_factory=PrefetchOffloadConfig)
     """Parameters for prefetch offloading backend."""
+
+    moe_placement: MoEPlacementOffloadConfig = Field(
+        default_factory=MoEPlacementOffloadConfig
+    )
+    """Parameters for MoE expert placement backend."""
+
+    @property
+    def offloads_weights(self) -> bool:
+        """Whether any backend keeps model weights outside GPU memory."""
+        return (
+            self.uva.cpu_offload_gb > 0
+            or self.prefetch.offload_group_size > 0
+            or self.moe_placement.counts is not None
+        )
 
     @model_validator(mode="after")
     def validate_offload_config(self) -> "OffloadConfig":
@@ -128,16 +161,24 @@ class OffloadConfig:
                     f" (offload_group_size > 0)"
                 )
 
-        if self.uva.cpu_offload_moe_counts is not None:
+        moe = self.moe_placement
+        if (
+            moe != MoEPlacementOffloadConfig()
+            or self.offload_backend == "moe_placement"
+        ):
             conflicts = {
-                "cpu_offload_gb must be > 0": self.uva.cpu_offload_gb <= 0,
-                "offload_backend must be auto or uva": self.offload_backend
-                == "prefetch",
+                "needs --cpu-offload-moe-counts": moe.counts is None,
+                "needs exactly one of --cpu-offload-gb > 0 and "
+                "--cpu-offload-moe-gpu-experts": (moe.cpu_offload_gb > 0)
+                == (moe.gpu_experts is not None),
+                "offload_backend must be auto or moe_placement": self.offload_backend
+                not in ("auto", "moe_placement"),
                 "prefetch offloading must be off": self.prefetch.offload_group_size > 0,
                 "cpu_offload_params must be empty": bool(self.uva.cpu_offload_params),
+                "UVA offloading must be off": self.uva.cpu_offload_gb > 0,
             }
             if bad := [msg for msg, hit in conflicts.items() if hit]:
-                raise ValueError(f"cpu_offload_moe_counts: {'; '.join(bad)}")
+                raise ValueError(f"MoE expert placement: {'; '.join(bad)}")
 
         # Warn if both backends have non-default values
         uva_active = self.uva.cpu_offload_gb > 0
