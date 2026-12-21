@@ -227,8 +227,11 @@ and **every expert kernel tensor was byte-identical with offload on and off**.
 
 (*) Marlin MoE gives different results run to run with offload off: off vs off2 greedy 1/8 identical, ppl
 |Δ| 0.0029 (FP8), 0.37 (MXFP4), 0.0001 (Int4). On vs off differs by 0.013, 0.92 and 0.0005. The weights are
-byte-identical, so placement only changes timing, but one off/off2 pair is too few to show that on lies inside
-the spread.
+byte-identical. Four off and four on runs per format (round 14) put FP8 and Int4 inside the spread (p 0.86,
+0.29); MXFP4 gave p 0.029. A one-process probe (round 15) settled it: MXFP4 Marlin's perplexity varies by up to 1.9
+between repeats in one process, and moving the same expert bytes between Grace and HBM inside that process, or
+filling them by CPU staging instead of a GPU copy, leaves the distribution unchanged (p 0.34, 0.97, 0.26). No
+placement effect on Marlin is detectable.
 
 The tensors the sweep placed, per backend: FP8 Marlin and Humming int32 `(128, 128, 6144)`; MXFP4 Marlin int32
 `(32, 192, 11776)` plus e8m0 scales `(32, 96, 5888)`; MXFP4 Humming int32 `(32, 184, 11776)`; triton_kernels Hopper

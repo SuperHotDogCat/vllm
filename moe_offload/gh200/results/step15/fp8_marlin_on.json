@@ -1,0 +1,55 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8",
+  "mode": "on",
+  "counts": "moe_offload/counts/fp8_calib.json",
+  "cpu_offload_gb": 13.5,
+  "engine_args": "{\"moe_backend\": \"marlin\"}",
+  "n": 4,
+  "wikitext": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/gh200/../data/wikitext2_test.txt",
+  "out": "moe_offload/gh200/results/step15/fp8_marlin_on.json"
+ },
+ "phases": {
+  "A": {
+   "ppl": [
+    6.586611,
+    6.581731,
+    6.578997,
+    6.582284
+   ],
+   "digest_equal": true
+  },
+  "B": {
+   "ppl": [
+    6.590576,
+    6.591897,
+    6.580515,
+    6.582233
+   ],
+   "digest_equal": true
+  },
+  "A2": {
+   "ppl": [
+    6.587774,
+    6.583426,
+    6.580331,
+    6.58744
+   ],
+   "digest_equal": true
+  }
+ },
+ "to_gpu": {
+  "moved_bytes": 28991029248,
+  "live_bytes": 0
+ },
+ "re_place": {
+  "placed_bytes": 28991029248,
+  "live_bytes": 28991029248,
+  "misplaced": 0,
+  "not_present": 0,
+  "unbound_vmas": 0
+ },
+ "p_A_vs_B": 0.2857142857142857,
+ "p_A2_vs_B": 0.6285714285714286,
+ "p_A_vs_A2": 0.37142857142857144
+}

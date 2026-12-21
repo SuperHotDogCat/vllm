@@ -1,0 +1,37 @@
+==== step15 2026-12-21T18:25:21+09:00 host=gh1 commit=7fbdcbf7
+---- mxfp4_marlin_on
+exit=0
+W1221 18:25:30.006000 752373 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1221 18:25:30.056000 752373 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+PROBE A: mean 198.433026 sd 0.664945 [198.778711, 198.490709, 197.482251, 198.980435] digest_equal=True
+PROBE B: mean 197.946909 sd 0.728736 [198.148278, 197.037598, 197.813447, 198.788313] digest_equal=True
+PROBE A2: mean 197.961158 sd 0.364216 [197.74849, 198.359953, 198.165057, 197.571133] digest_equal=True
+PROBE {"to_gpu": {"moved_bytes": 11069816832, "live_bytes": 0}, "re_place": {"placed_bytes": 11069816832, "live_bytes": 11069816832, "misplaced": 0, "not_present": 0, "unbound_vmas": 0}, "p_A_vs_B": 0.34285714285714286, "p_A2_vs_B": 0.9714285714285714, "p_A_vs_A2": 0.2571428571428571}
+---- mxfp4_marlin_off
+exit=0
+W1221 18:26:53.155000 752850 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1221 18:26:53.196000 752850 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+PROBE off: mean 197.917526 sd 0.532483 [197.643113, 197.906443, 198.217418, 198.396227, 197.921719, 198.75007, 198.117975, 198.291075, 197.066322, 197.403032, 198.247419, 197.049504] digest_equal=True
+PROBE {}
+---- fp8_marlin_on
+exit=0
+W1221 18:27:56.161000 753322 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1221 18:27:56.205000 753322 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (298938 > 262144). Running this sequence through the model will result in indexing errors
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (298938 > 262144). Running this sequence through the model will result in indexing errors
+PROBE A: mean 6.582406 sd 0.003150 [6.586611, 6.581731, 6.578997, 6.582284] digest_equal=True
+PROBE B: mean 6.586305 sd 0.005762 [6.590576, 6.591897, 6.580515, 6.582233] digest_equal=True
+PROBE A2: mean 6.584743 sd 0.003543 [6.587774, 6.583426, 6.580331, 6.58744] digest_equal=True
+PROBE {"to_gpu": {"moved_bytes": 28991029248, "live_bytes": 0}, "re_place": {"placed_bytes": 28991029248, "live_bytes": 28991029248, "misplaced": 0, "not_present": 0, "unbound_vmas": 0}, "p_A_vs_B": 0.2857142857142857, "p_A2_vs_B": 0.6285714285714286, "p_A_vs_A2": 0.37142857142857144}
+---- mxfp4_triton_on
+exit=0
+W1221 18:30:35.323000 753803 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1221 18:30:35.368000 753803 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+(MainProcess pid=753803) WARNING 12-21 18:30:46 [rocm.py:55] Failed to import from amdsmi with ModuleNotFoundError("No module named 'amdsmi'")
+(MainProcess pid=753803) WARNING 12-21 18:30:46 [rocm.py:60] Failed to import from vllm._C with ModuleNotFoundError("No module named 'vllm._C'")
+(MainProcess pid=753803) WARNING 12-21 18:30:46 [rocm.py:71] Failed to import from vllm._rocm_C with ModuleNotFoundError("No module named 'vllm._rocm_C'")
+PROBE A: mean 199.731533 sd 0.000000 [199.731533, 199.731533, 199.731533, 199.731533] digest_equal=True
+PROBE B: mean 199.731533 sd 0.000000 [199.731533, 199.731533, 199.731533, 199.731533] digest_equal=True
+PROBE A2: mean 199.731533 sd 0.000000 [199.731533, 199.731533, 199.731533, 199.731533] digest_equal=True
+PROBE {"to_gpu": {"moved_bytes": 10762321920, "live_bytes": 10763108352}, "re_place": {"placed_bytes": 10762321920, "live_bytes": 21526216704, "misplaced": 0, "not_present": 0, "unbound_vmas": 0}, "p_A_vs_B": 1.0, "p_A2_vs_B": 1.0, "p_A_vs_A2": 1.0}
+==== step15 done 2026-12-21T18:32:10+09:00

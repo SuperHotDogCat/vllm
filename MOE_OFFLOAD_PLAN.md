@@ -732,3 +732,23 @@ fill, no CPU staging); 4 ppl per phase, digests checked per phase. Plus MXFP4 Ma
 fp8_marlin on and mxfp4_triton on. Reading: A ≠ B within one process → memory location (or the slower reads'
 timing) shifts Marlin; A = B but processes differ → something per process (load path, e.g. staging); A2 ≠ A →
 the CPU-staged fill differs from the GPU fill despite equal digests.
+
+### Round 15 results (gh1 2026-12-21 18:25–18:32, `probe_marlin.py`, eager, one process per row, all exit 0)
+
+| Run | A: placed | B: all experts in plain GPU memory | A2: re-placed by GPU copy | p A/B, A2/B, A/A2 |
+|---|---|---|---|---|
+| mxfp4_marlin on | 198.433 ± 0.665 | 197.947 ± 0.729 | 197.961 ± 0.364 | 0.34, 0.97, 0.26 |
+| fp8_marlin on | 6.58241 ± 0.0032 | 6.58631 ± 0.0058 | 6.58474 ± 0.0035 | 0.29, 0.63, 0.37 |
+| mxfp4_triton on | 199.731533 × 4 | 199.731533 × 4 | 199.731533 × 4 | identical |
+| mxfp4_marlin off (12 ppl) | 197.918 ± 0.532, range 197.05–198.75 | | | off vs A 0.14 |
+
+- Digests equal in every phase. Marlin B is clean: moving the experts to GPU released all placed memory (live 0),
+  so nothing else referenced it. (triton_kernels keeps its own reference through its storage wrapper, so its B
+  still read placed memory; that row is only the determinism control.)
+- MXFP4 Marlin varies by up to 1.9 ppl between repeats of the same request in one process (sd 0.5–0.7 eager), and
+  moving the same bytes between Grace and HBM inside one process does not move that distribution; neither does
+  CPU-staged vs GPU fill. In-process off (197.05–198.75) overlaps all on phases (197.04–198.98).
+- Conclusion: no placement effect on Marlin's numerics is detectable. The round 14 MXFP4 Marlin result (p 0.029,
+  the smallest a 4+4 test can give, one of three tests) is consistent with process-to-process variation of a
+  backend whose in-process spread is twice the shift. Remaining unknown: what in Marlin MoE is nondeterministic
+  (FP8 and Int4 too, smaller); it is the same with offload off.

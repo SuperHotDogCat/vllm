@@ -1,0 +1,55 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "mode": "on",
+  "counts": "moe_offload/counts/mxfp4_calib.json",
+  "cpu_offload_gb": 4.7,
+  "engine_args": "{\"moe_backend\": \"triton\"}",
+  "n": 4,
+  "wikitext": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/gh200/../data/wikitext2_test.txt",
+  "out": "moe_offload/gh200/results/step15/mxfp4_triton_on.json"
+ },
+ "phases": {
+  "A": {
+   "ppl": [
+    199.731533,
+    199.731533,
+    199.731533,
+    199.731533
+   ],
+   "digest_equal": true
+  },
+  "B": {
+   "ppl": [
+    199.731533,
+    199.731533,
+    199.731533,
+    199.731533
+   ],
+   "digest_equal": true
+  },
+  "A2": {
+   "ppl": [
+    199.731533,
+    199.731533,
+    199.731533,
+    199.731533
+   ],
+   "digest_equal": true
+  }
+ },
+ "to_gpu": {
+  "moved_bytes": 10762321920,
+  "live_bytes": 10763108352
+ },
+ "re_place": {
+  "placed_bytes": 10762321920,
+  "live_bytes": 21526216704,
+  "misplaced": 0,
+  "not_present": 0,
+  "unbound_vmas": 0
+ },
+ "p_A_vs_B": 1.0,
+ "p_A2_vs_B": 1.0,
+ "p_A_vs_A2": 1.0
+}

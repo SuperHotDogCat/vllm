@@ -1,0 +1,31 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "mode": "off",
+  "counts": "moe_offload/counts/mxfp4_calib.json",
+  "cpu_offload_gb": 4.7,
+  "engine_args": "{\"moe_backend\": \"marlin\"}",
+  "n": 4,
+  "wikitext": "/workspace/moeoffloadexperimenttest/vllm3/vllm/moe_offload/gh200/../data/wikitext2_test.txt",
+  "out": "moe_offload/gh200/results/step15/mxfp4_marlin_off.json"
+ },
+ "phases": {
+  "off": {
+   "ppl": [
+    197.643113,
+    197.906443,
+    198.217418,
+    198.396227,
+    197.921719,
+    198.75007,
+    198.117975,
+    198.291075,
+    197.066322,
+    197.403032,
+    198.247419,
+    197.049504
+   ],
+   "digest_equal": true
+  }
+ }
+}
