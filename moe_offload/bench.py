@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--skip-decode", action="store_true")
     ap.add_argument("--engine-args", default="{}", help="extra LLM kwargs as JSON")
+    ap.add_argument("--uva-params", default="w13_weight,w2_weight", help="cpu_offload_params for --mode uva")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -41,7 +42,7 @@ def main():
         kwargs.update(cpu_offload_gb=args.cpu_offload_gb, cpu_offload_moe_counts=args.counts,
                       cpu_offload_moe_policy=args.policy)
     elif args.mode == "uva":
-        kwargs.update(cpu_offload_gb=args.cpu_offload_gb, cpu_offload_params={"w13_weight", "w2_weight"})
+        kwargs.update(cpu_offload_gb=args.cpu_offload_gb, cpu_offload_params=set(args.uva_params.split(",")))
     t0 = time.time()
     llm = LLM(**kwargs)
     res = {"args": vars(args), "load_s": round(time.time() - t0, 1)}

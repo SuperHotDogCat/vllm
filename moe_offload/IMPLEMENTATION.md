@@ -1,9 +1,18 @@
 # Count-based MoE expert offload for GH200 in vLLM (vllm3): implementation, rationale, comparison
 
-Branch `moe-offload-gh200-vllm3` of https://github.com/SuperHotDogCat/vllm, on vLLM `f07ca063`. The round-by-round
-log (environment, decisions, every GH200 result) is [`MOE_OFFLOAD_PLAN.md`](../MOE_OFFLOAD_PLAN.md). Scripts are in
-[`moe_offload/`](.) and raw results in [`gh200/results/`](gh200/results/). §8 compares this branch with the two
-earlier implementations in this workspace, vllm1 (`moe-offload-gh200-1015`) and vllm2 (`moe-offload-gh200-uva`).
+Branch `feature/gh200-moe-expert-placement-python` of https://github.com/SuperHotDogCat/vllm, on vLLM `f07ca063`
+(iteration 2; iteration 1 is `moe-offload-gh200-vllm3`). The round-by-round log (environment, decisions, every GH200
+result) is [`MOE_OFFLOAD_PLAN.md`](../MOE_OFFLOAD_PLAN.md). Scripts are in [`moe_offload/`](.) and raw results in
+[`gh200/results/`](gh200/results/). §9 compares this branch with the two earlier implementations in this workspace,
+vllm1 (`moe-offload-gh200-1015`) and vllm2 (`moe-offload-gh200-uva`).
+
+**Iteration 2 in short.** The options move into vllm4's `MoEPlacementOffloadConfig`. The allocator reuses
+`vllm/utils` (DLPack from `extensible_tensor.py`, libnuma from `numa_utils.py`, `pin_tensor`). Following the review
+of vllm-project/vllm#73994, `replace_parameter` re-offloads only results in new storage, and UVA sets its hook only
+under UVA. Because that hook alone misses new Parameters, direct `.data =` rebinds and renamed tensors (Humming), a
+per-module sweep after each quantization method re-places every expert-major kernel tensor and fails on any GPU copy
+a kernel kept. It was verified with BF16, FP8, MXFP4 and GPTQ-Int4 on the Triton, Marlin and Humming MoE backends
+(§7.1).
 
 ## 1. What it does
 
@@ -31,11 +40,14 @@ vllm serve MODEL --cpu-offload-gb 27 --cpu-offload-moe-counts counts.json [--cpu
 | Option | Default | Meaning |
 |---|---|---|
 | `--cpu-offload-moe-counts PATH` | none | Turns the mode on. Layer ids are absolute decoder block indices and expert ids are global logical ids: the numbering `--enable-return-routed-experts` reports. Missing experts count as 0. |
-| `--cpu-offload-gb X` | existing | In this mode: GiB of routed-expert weights, least-routed first, served from Grace memory, per GPU. Must be > 0. |
+| `--cpu-offload-gb X` | existing | In this mode: GiB of routed-expert weights, least-routed first, served from Grace memory, per GPU. Exactly one of this and `--cpu-offload-moe-gpu-experts`. |
 | `--cpu-offload-moe-policy global\|per-layer` | `global` | `global` keeps the most-routed (layer, expert) pairs of the whole model in HBM; `per-layer` keeps the same number in every layer. |
+| `--cpu-offload-moe-gpu-experts N` | none | Alternative budget: keep N (layer, expert) pairs (or N per layer with `per-layer`) in HBM instead of giving `--cpu-offload-gb`. |
 
-`OffloadConfig` rejects the counts together with the prefetch backend, `cpu_offload_gb <= 0` or
-`--cpu-offload-params`. The offloader rejects EPLB and substituted experts.
+The options fill `OffloadConfig.moe_placement` (`MoEPlacementOffloadConfig`, as in vllm4), and the `auto` backend
+becomes `moe_placement` when counts are given. `OffloadConfig` rejects the counts together with another offload
+backend or `--cpu-offload-params`, and requires exactly one budget. The offloader rejects EPLB and substituted
+experts.
 
 ## 3. Why this direction
 
@@ -43,12 +55,14 @@ vllm serve MODEL --cpu-offload-gb 27 --cpu-offload-moe-counts counts.json [--cpu
 GiB of weights are read by the GPU from CPU memory in place", which is exactly what this feature does. It only
 chooses *which* bytes differently: the least-routed expert slabs instead of whole parameters, layer by layer. So:
 
-- **Options.** The budget is the existing `--cpu-offload-gb`. Two options are added beside it, in the existing
-  `UVAOffloadConfig`. A separate `--moe-offload-*` family would be a second way to say the same thing.
-- **Lifecycle.** The UVA offloader already has the right hooks. `wrap_modules` runs on each decoder layer right
-  after it is built and before the checkpoint is read. `post_init` runs after `process_weights_after_loading`. So
-  `create_offloader` returns an `ExpertPlacementOffloader` (a `BaseOffloader`) when counts are given, and no
-  existing loader, model or MoE-layer code is touched.
+- **Options.** The budget is the existing `--cpu-offload-gb`. Three `--cpu-offload-moe-*` options are added beside
+  it, stored in their own `MoEPlacementOffloadConfig` like vllm4, so the UVA and prefetch configs keep their
+  meaning. `OffloadConfig.offloads_weights` replaces the scattered `uva.cpu_offload_gb > 0 or prefetch…` checks.
+- **Lifecycle.** The offloader interface already has most of the right hooks. `wrap_modules` runs on each decoder
+  layer right after it is built and before the checkpoint is read. `post_init` runs after loading. One no-op hook is
+  added, `process_weights_done(module)`, which the loader calls after each module's quantization method has
+  processed its weights. `create_offloader` returns an `ExpertPlacementOffloader` (a `BaseOffloader`) for the
+  `moe_placement` backend. No model, MoE-layer or quantization code is touched.
 - **Baseline.** The honest comparison is the offload a user would otherwise run, whole-tensor UVA at the same
   `--cpu-offload-gb`. Every benchmark here includes it.
 
@@ -69,25 +83,30 @@ is the single release path.
 | File | Lines | Role |
 |---|---|---|
 | `vllm/model_executor/offloader/moe_placement.py` (new) | 171 | Pure functions: load and validate counts, budget → number of GPU experts, `select_gpu_experts` (both policies, deterministic ties), `gpu_hit_rate`, page ranges with boundary rounding |
-| `vllm/model_executor/offloader/numa_memory.py` (new) | 427 | Placed memory: NUMA node detection, `place_experts`, release, residency report |
-| `vllm/model_executor/offloader/expert_placement.py` (new) | 287 | `ExpertPlacementOffloader`: plan, per-layer placement, post-load checks, startup report |
-| `vllm/config/offload.py`, `engine/arg_utils.py`, `offloader/base.py` | +44 | Options, conflicts, construction |
-| `vllm/model_executor/utils.py` | +4/−1 | `replace_parameter` calls a parameter's `_vllm_reoffload` hook on its new data |
-| `vllm/model_executor/offloader/uva.py` | +12/−8 | Whole-tensor UVA sets the same hook (fixes an upstream bug, §6) |
+| `vllm/model_executor/offloader/numa_memory.py` (new) | 323 | Placed memory: NUMA node detection, `place_experts` (GPU or CPU source), release, residency report |
+| `vllm/model_executor/offloader/expert_placement.py` (new) | 351 | `ExpertPlacementOffloader`: plan, per-layer placement, post-processing sweep, hidden-copy check, startup report |
+| `vllm/config/offload.py`, `config/__init__.py`, `engine/arg_utils.py`, `offloader/base.py` | +125/−16 | `MoEPlacementOffloadConfig` (from vllm4), options, conflicts, construction, `process_weights_done` hook |
+| `vllm/utils/extensible_tensor.py`, `vllm/utils/numa_utils.py` | +36/−5 | Optional release callback for `uint8_tensor_from_ptr`; libnuma loaded with `use_errno=True` |
+| `vllm/model_executor/utils.py` | +11/−7 | `replace_parameter` calls a parameter's `_vllm_reoffload` hook when the result is in new storage |
+| `vllm/model_executor/model_loader/utils.py` | +10/−15 | Calls `process_weights_done`; `device_loading_context` re-offloads with the recorded hook |
+| `vllm/model_executor/offloader/uva.py` | +12/−8 | Whole-tensor UVA sets the same hook, under UVA only (fixes an upstream bug, §6) |
 | `vllm/.../quantization/utils/mxfp4_utils.py` | +6 | triton_kernels 3.8 layout API (fixes an upstream bug, §6) |
-| `tests/model_executor/offloader/test_moe_placement.py` (new), `tests/model_executor/test_utils.py`, `tests/basic_correctness/cpu_offload/test_cpu_offload.py` | +174 | Unit tests |
+| 7 model files, `model_loader/reload/direct.py` | +7/−30 | `OffloadConfig.offloads_weights` instead of per-backend checks (from vllm4) |
+| tests (`offloader/test_moe_placement.py`, `offloader/test_numa_memory.py` (new), `test_utils.py`, `test_cpu_offload.py`, vllm4's `test_arg_utils.py`, `test_direct_reload.py` and AMD runtime mocks) | +303 | Unit tests |
 
 No core file (engine, scheduler, model runner) and no `csrc/` file is changed.
 
 ### 4.1 Load-time flow
 
 ```
-create_offloader ─► ExpertPlacementOffloader(counts, policy, cpu_offload_gb)
+create_offloader ─► ExpertPlacementOffloader(offload_config.moe_placement)
 make_layers ─► wrap_modules(layer) ─► every RoutedExperts submodule:
                  plan once (first MoE layer) ─► place_experts(param, on_gpu) per expert-major weight
 checkpoint load ─► weight_loader writes into the placed memory
-process_weights_after_loading ─► replace_parameter ─► _vllm_reoffload(new) ─► place_experts(new, same on_gpu)
-post_init ─► every weight still placed? ─► no unplaced expert-major tensor? ─► residency() ─► report
+process_weights_after_loading, per module:
+    quant_method ─► replace_parameter ─► new storage? ─► _vllm_reoffload(new) ─► place_experts(new, same on_gpu)
+    process_weights_done(module) ─► sweep: place every unplaced expert-major kernel tensor; no GPU copy left alive
+post_init ─► sweep again ─► residency() ─► report
 ```
 
 1. **Plan, at the first MoE layer.** `RoutedExperts` is shared by every vLLM MoE model, so one hook covers all of
@@ -96,17 +115,27 @@ post_init ─► every weight still placed? ─► no unplaced expert-major tens
    CPU experts is `ceil(cpu_offload_gb / expert_bytes)`, and `select_gpu_experts` picks the rest. Local slots map to
    global ids through `expert_map` (EP); fused shared-expert slots always stay on the GPU. Every later MoE layer
    must have the same experts and expert size.
-2. **Allocate at construction.** Each placeable parameter gets `p.data = place_experts(p.data, on_gpu, nodes)`. The
-   original block returns to the caching allocator and is reused by the next layer, so the load-time HBM peak grows
-   by about one layer's experts. The checkpoint then loads straight into the placed memory.
-3. **Repacks keep the placement.** Quantization methods install converted weights with `replace_parameter`. Each
-   placed parameter carries `_vllm_reoffload = partial(place_experts, on_gpu=…, nodes=…)`, and
-   `replace_parameter` passes every result through it. `place_experts` returns its input when that is already a
-   placement with the same mask, and builds a new one otherwise. This one hook covers FP8 and MXFP4: the MXFP4 Hopper
-   swizzle grows the tensor, and it is re-placed with the same expert mask.
-4. **Fail loudly at `post_init`** if a quant method replaced a placed parameter object, moved a weight out of its
-   placed layout, or keeps another expert-major tensor (including triton_kernels storage) in plain GPU memory; if
-   the count file lists layers that are not MoE layers; or if any page is not where it was bound (§4.3).
+2. **Allocate at construction.** Each placeable parameter is staged to a CPU tensor with the same strides (as UVA
+   offloading does), its GPU block is freed and returned to the driver, and then `p.data = place_experts(cpu_src,
+   on_gpu, nodes)`. The load-time HBM peak grows by at most one tensor. The checkpoint then loads straight into the
+   placed memory.
+3. **Repacks keep the placement, in two places.**
+   - *Early, `replace_parameter`.* Each placed parameter carries a `_vllm_reoffload` hook. `replace_parameter` calls
+     it only when the result is in new storage (vllm-project/vllm#73994). A view of the same storage, such as FP8
+     Marlin's `.t()`, or a smaller result copied into the old storage, is left alone. The MXFP4 Hopper swizzle grows
+     the tensor and is re-placed here with the same expert mask, before triton_kernels wraps it.
+   - *Late, the sweep in `process_weights_done(module)`.* After each quantization method, every live kernel
+     parameter of the layer (`kernel_parameters`, so new names count too) that holds at least a page per expert must
+     be `E` dense slabs along dim 0, or load fails naming its dtype, shape and strides. If it is not placed with the
+     layer's mask, it is staged to the CPU and placed. This covers Humming's new Parameters and renames
+     (`set_kernel_parameter`), direct `.data =` rebinds and same-storage relayouts. Large buffers and non-parameter
+     tensors on the layer and its quantization method, including triton_kernels storage, must already be placed.
+   - *Hidden-copy check.* Every replaced GPU storage is tracked with a `StorageWeakRef`. If one is still alive after
+     the sweep, a kernel kept a GPU copy, and load fails naming the layer, tensor and quantization method.
+   - `device_loading_context` (CPU-offload loading) re-offloads a flagged parameter that came back as a new object
+     through its recorded hook, not as a whole UVA tensor.
+4. **Fail loudly at `post_init`** if the sweep finds an unplaced or hidden expert tensor, if the count file lists
+   layers that are not MoE layers, or if any page is not where it was bound (§4.3).
 5. **Report.** One startup line: GiB on GPU and CPU, weighted GPU hit rate of the counts, page size, unaligned
    boundaries, effective vs requested GPU bytes, and per-layer GPU experts and hit rate.
 
@@ -122,7 +151,12 @@ post_init ─► every weight still placed? ─► no unplaced expert-major tens
 5. `cudaHostRegister`. On ATS it pins nothing, but Triton's launcher validates pointers with
    `cuPointerGetAttribute`, which rejects unregistered pageable memory.
 6. **`mbind` again** (§5).
-7. Wrap as a DLPack `kDLCUDA` capsule and view it with the parameter's dtype, shape and strides.
+7. Wrap as a DLPack `kDLCUDA` capsule through `vllm/utils/extensible_tensor.uint8_tensor_from_ptr` (extended with a
+   release callback) and view it with the parameter's dtype, shape and strides. Fill it from the source: a GPU copy,
+   or a CPU copy through the host view when the source was staged.
+
+`mbind` and `move_pages` come from `vllm/utils/numa_utils.get_libnuma()`, `mmap`/`madvise` from Python's `mmap`,
+registration from `pin_tensor`/`unpin_tensor`, and the CPU node from `current_platform.get_device_numa_node`.
 
 Release runs from the DLPack deleter: it synchronizes the device (queued kernels may still read the range), then
 `cudaHostUnregister` and `munmap`. During CUDA graph capture it defers instead. `live_bytes()` counts mapped bytes so
@@ -161,11 +195,47 @@ covers 64 KiB placement with thousands of unaligned boundaries (gpt-oss-120b: 6,
   `mx_axis=-2`. vLLM's 3.8 branch used the old call and MXFP4 failed to load even with offload off.
 - **Whole-tensor UVA silently undid itself for MXFP4** (`uva.py`). The MXFP4 swizzle replaces each expert weight
   with a new GPU tensor through `replace_parameter`. The UVA offloader never saw it, so it logged "4.82 GiB
-  offloaded" while speed and HBM use matched no offload. It now sets the same `_vllm_reoffload` hook as placement.
+  offloaded" while speed and HBM use matched no offload. It now sets the same `_vllm_reoffload` hook as placement,
+  only when UVA is on (without UVA the hook would move a kernel's input to the CPU mid-processing, as the review of
+  vllm-project/vllm#73994 found for Marlin).
   It is tested by `test_uva_offloader_keeps_repacked_weights_offloaded`, which fails on the old code: 512 B left in
   HBM with UVA, and the weight back on `cuda:0` without UVA.
 
 ## 7. Verification (gh1: 1 × GH200 480 GB, driver 620.70.10 in NUMA mode, 64 KiB pages)
+
+§7.1 is the iteration 2 code on every format and MoE backend. The rest of §7 is iteration 1 (rounds 1–11), kept
+for the larger models.
+
+### 7.1 Iteration 2: formats × MoE backends (rounds 12–13)
+
+Each run checks: placement equal to the oracle, residency after load and after serving, greedy text with logprobs
+and wikitext perplexity off vs on, sha1 of every expert kernel tensor off vs on, and live bytes after teardown.
+Every one of the 9 configs passed placement, residency (0 misplaced / not present / unbound VMAs) and teardown,
+and **every expert kernel tensor was byte-identical with offload on and off**.
+
+| Format, model | MoE backend | CPU GiB | Output off vs on | Placement / UVA decode bs1/bs8/bs64, prefill |
+|---|---|---|---|---|
+| BF16, Qwen3-30B-A3B-Thinking | Triton | 27 | exact: 8/8, ppl 6.560324 | 1.85/2.24/1.66×, 1.56× |
+| FP8 block, Qwen3-30B-A3B-Thinking-FP8 | Triton | 13.5 | exact: 8/8, ppl 6.596175 | 1.45/1.91/1.64×, 1.58× |
+| | Marlin | 13.5 | backend nondeterministic (*) | 1.46/1.93/1.90×, 1.60× |
+| | Humming | 13.5 | ppl exact 6.578570; greedy varies off vs off2 too | 1.45/1.90/1.92×, 1.76× |
+| MXFP4, gpt-oss-20b | triton_kernels | 4.7 | exact: 8/8, ppl 198.296822 | 1.21/1.38/1.26×, 1.24× |
+| | Marlin | 4.7 | backend nondeterministic (*) | 1.25/1.42/1.27×, 1.41× |
+| | Humming | 4.7 | ppl exact 195.724479; greedy varies off vs off2 too | 1.21/1.40/1.29×, 1.59× |
+| GPTQ-Int4, Qwen3-30B-A3B-GPTQ-Int4 | Marlin | 7 | backend nondeterministic (*) | 1.23/1.63/1.59×, 1.33× |
+| | Humming | 7 | ppl exact 8.396980; greedy varies off vs off2 too | 1.22/1.69/1.68×, 1.77× |
+
+(*) Marlin MoE gives different results run to run with offload off: off vs off2 greedy 1/8 identical, ppl
+|Δ| 0.0029 (FP8), 0.37 (MXFP4), 0.0001 (Int4). On vs off differs by 0.013, 0.92 and 0.0005. The weights are
+byte-identical, so placement only changes timing, but one off/off2 pair is too few to show that on lies inside
+the spread.
+
+The tensors the sweep placed, per backend: FP8 Marlin and Humming int32 `(128, 128, 6144)`; MXFP4 Marlin int32
+`(32, 192, 11776)` plus e8m0 scales `(32, 96, 5888)`; MXFP4 Humming int32 `(32, 184, 11776)`; triton_kernels Hopper
+layout `(32, 5888, 1472)` with strides `(8667136, 1, 5888)`; GPTQ Marlin `w13_qweight (128, 128, 3072)`; GPTQ
+Humming renamed to `w13_weight`. All are expert-major dense slabs. Small scales, zero points and biases stay in HBM.
+
+### 7.2 Iteration 1 (rounds 1–11)
 
 **Unit tests.** `test_moe_placement.py` covers counts parsing and rejection, budget conversion, both policies with
 ties, hit rate, and page ranges for 4 KiB and 64 KiB pages with sub-page slabs. The `replace_parameter` re-offload
@@ -213,9 +283,9 @@ bytes on Grace, BF16 keeps 97/85/85 % of no-offload decode and 84 % of prefill, 
 2. **MXFP4 budget overshoot of about 6 %.** The plan counts expert bytes in the checkpoint layout at construction.
    The Hopper swizzle later pads 2880 → 3072, so 28.4 GiB requested becomes 30.11 GiB on Grace. This errs on the
    safe side, and the startup log reports the real bytes.
-3. **Formats tested:** BF16, FP8 block and MXFP4. Other quantization methods go through the same generic hooks, and
-   a method that keeps an unplaceable expert copy fails at load, but GPTQ/Humming was not run (vllm1 and vllm2 ran
-   it).
+3. **Formats tested:** BF16, FP8 block, MXFP4 and GPTQ-Int4, on Triton, Marlin and Humming (§7.1). Other
+   quantization methods go through the same hooks and sweep. A method that keeps an unplaceable or hidden GPU
+   expert copy fails at load. Marlin's off/on agreement is limited by its own run-to-run nondeterminism.
 4. **One GPU.** TP/EP/DP are designed per rank (local slots through `expert_map`, per-rank budget) but untested.
    EPLB is rejected.
 5. **Residency is verified at load.** The e2e scripts re-check after serving; vLLM itself does not re-check at
@@ -230,13 +300,13 @@ bytes on Grace, BF16 keeps 97/85/85 % of no-offload decode and 84 % of prefill, 
 | | vllm1 (`moe-offload-gh200-1015`) | vllm2 (`moe-offload-gh200-uva`) | vllm3 (this branch) |
 |---|---|---|---|
 | Integration | New `MoEOffloadConfig`; hook in `RoutedExperts.__init__`; context manager around `process_weights_after_loading` in the model loader | Mode inside `UVAOffloader` (`_maybe_offload_to_cpu`, `post_init`); `replace_parameter` → `place_like` | Separate `ExpertPlacementOffloader` chosen by `create_offloader`; `replace_parameter` calls a per-parameter hook that UVA also uses |
-| Options | `--moe-offload-counts`, three alternative GPU-side budgets, policy, backend, rounding (7 options) | `--cpu-offload-moe-counts`, `--cpu-offload-moe-policy`; budget `--cpu-offload-gb`; `--cpu-offload-params` filter | Same two options; budget `--cpu-offload-gb` |
+| Options | `--moe-offload-counts`, three alternative GPU-side budgets, policy, backend, rounding (7 options) | `--cpu-offload-moe-counts`, `--cpu-offload-moe-policy`; budget `--cpu-offload-gb`; `--cpu-offload-params` filter | Same two options plus `--cpu-offload-moe-gpu-experts`, in `MoEPlacementOffloadConfig`; budget `--cpu-offload-gb` |
 | Allocator | C++ op in `csrc/` (461 lines), needs a vLLM build | Python ctypes, no build | Python ctypes, no build |
 | Backends | numa (64 KiB) and egm (VMM, 2 MiB) | numa only, 2 MiB placement unit | numa only, 64 KiB |
 | Register vs bind | bind → populate → `cudaHostRegisterPortable`; no re-bind | bind → populate → rebind → `cudaHostRegister` last | bind → populate → `cudaHostRegister` → **bind again** |
 | Policy after setup | `prefer (many):0` (per our probe, any register flag) | `prefer (many):0` | `bind:1` / `bind:0`, checked at load |
 | MXFP4 | triton_kernels storage hook | through `replace_parameter` (needs triton tag v3.6.0) | through `replace_parameter` (triton_kernels 3.8, with the upstream layout fix) |
-| Footprint | 14 files, +1615 lines incl. C++ | about +1030 lines Python | 3 new files (885 lines) + 66 lines in 6 existing files (incl. 2 upstream fixes), +174 test lines; no build |
+| Footprint | 14 files, +1615 lines incl. C++ | about +1030 lines Python | 3 new files (845 lines) + about 210 lines in 21 existing files (config from vllm4, `offloads_weights` call sites, 2 upstream fixes), +303 test lines; no build |
 
 ### 9.2 Evidence
 
@@ -286,5 +356,5 @@ This is written by the agent that built vllm3, so read it with that bias in mind
 
 What vllm3 should take from the others:
 - **From vllm1:** a fallback backend for CDMM systems; it is slow, but it works.
-- **From vllm1 and vllm2:** a GPTQ/Humming e2e run. vllm3's hooks should cover it, but that is unverified.
+- **From vllm1 and vllm2:** a GPTQ/Humming e2e run. Done in iteration 2 (§7.1).
 - **From vllm2:** nothing structural. vllm2 could adopt the re-bind fix and return to 64 KiB.

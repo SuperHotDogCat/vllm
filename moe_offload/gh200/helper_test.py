@@ -103,8 +103,11 @@ def main():
         report(f"triton_reads[{name}]", reads_ok)
         del placed
 
-    # replace_parameter paths: same size keeps the placed storage; a smaller or
-    # larger result is placed afresh with the same mask and the old one released.
+    # replace_parameter paths (PR #73994 rule: only a result in new storage goes
+    # through the hook). Same slab: copied into the placed storage, still placed.
+    # Smaller slab: copied into the placed storage with another expert layout, so
+    # NOT placed until the offloader's sweep re-places it (done here by hand).
+    # Larger: new storage, placed by the hook; the old mapping is released.
     on_gpu = [i % 3 == 0 for i in range(E)]
     for case, shape in {"equal": (E, 512, 1024), "smaller": (E, 512, 1000),
                         "larger": (E, 512, 1100)}.items():
@@ -114,23 +117,32 @@ def main():
                                       on_gpu, nodes), requires_grad=False)
         p._vllm_reoffload = lambda t: numa_memory.place_experts(t, on_gpu, nodes)
         layer.register_parameter("w", p)
-        old_ptr, live_before = p.data_ptr(), numa_memory.live_bytes()
-        old_size = numa_memory._mapping_of(p.data).size
+        old_ptr = p.data_ptr()
         new = torch.randn(shape, dtype=torch.bfloat16, device=dev)
         replace_parameter(layer, "w", new)
         torch.accelerator.synchronize()
-        placed = numa_memory.is_placed(layer.w.data)
+        placed = numa_memory.is_placed(layer.w.data, on_gpu, nodes)
         kept = layer.w.data_ptr() == old_ptr
-        w = layer.w.data  # each `.data` access is a new tensor object
-        same = numa_memory.place_experts(w, on_gpu, nodes) is w
-        ok = (placed and same and kept == (case == "equal")
-              and torch.equal(layer.w.data, new) and residency_ok(case)
-              and numa_memory.live_bytes()
-              == live_before - old_size + numa_memory._mapping_of(layer.w.data).size)
+        swept = numa_memory.place_experts(layer.w.data, on_gpu, nodes)
+        ok = (placed == (case != "smaller") and kept == (case != "larger")
+              and numa_memory.is_placed(swept, on_gpu, nodes)
+              and torch.equal(swept, new) and torch.equal(layer.w.data, new))
+        layer.w.data = swept
+        del swept
+        ok = ok and residency_ok(case)
         report(f"replace_parameter[{case}]", ok,
-               f"placed={placed} kept_storage={kept} idempotent={same} "
-               f"live={numa_memory.live_bytes()} before={live_before}")
-        del layer, p, new, w
+               f"placed_after_replace={placed} kept_storage={kept} live={numa_memory.live_bytes()}")
+        del layer, p, new
+    numa_memory.flush_deferred_releases()
+    report("replace_parameter[released]", numa_memory.live_bytes() == 0,
+           f"live={numa_memory.live_bytes()}")
+
+    # Placement is per mask: the same tensor with another mask is not placed.
+    t = numa_memory.place_experts(torch.ones(4, 1 << 16, device=dev), [True, False] * 2, nodes)
+    report("is_placed[mask]", numa_memory.is_placed(t, [True, False] * 2, nodes)
+           and not numa_memory.is_placed(t, [False, True] * 2, nodes)
+           and numa_memory.expert_slab(t.transpose(0, 1)) is None)
+    del t
 
     if not args.quick:
         size = 1 << 30

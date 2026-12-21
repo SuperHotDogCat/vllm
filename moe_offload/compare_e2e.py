@@ -18,8 +18,13 @@ def main():
         except FileNotFoundError as e:
             print(f"== {fmt}: MISSING {e.filename}")
             continue
+        off2_path = d / f"e2e_{fmt}_off2.json"
+        off2 = json.load(open(off2_path)) if off2_path.exists() else None
         c0, c = off["cycles"][0], on["cycles"][0]
         same = sum(a["ids"] == b["ids"] for a, b in zip(off["greedy"], on["greedy"]))
+        # A nondeterministic backend (Humming) is judged against its own off-vs-off spread.
+        exact = off2 is None or (off2["ppl"] == off["ppl"]
+                                 and all(a["ids"] == b["ids"] for a, b in zip(off["greedy"], off2["greedy"])))
         deltas = [abs(x - y) for a, b in zip(off["greedy"], on["greedy"])
                   for x, y in zip(a["logprobs"], b["logprobs"])]
         first_div = [next((i for i, (x, y) in enumerate(zip(a["ids"], b["ids"])) if x != y), None)
@@ -30,13 +35,20 @@ def main():
             "placement == oracle": c["oracle_equal"],
             "residency after load": rl["misplaced"] == rl["not_present"] == rl.get("unbound_vmas", 0) == 0,
             "residency after serving": rs["misplaced"] == rs["not_present"] == rs.get("unbound_vmas", 0) == 0,
-            "greedy ids identical": same == len(off["greedy"]),
-            "ppl identical": off["ppl"] == on["ppl"],
+            "greedy ids identical": same == len(off["greedy"]) if exact else None,
+            "ppl identical": off["ppl"] == on["ppl"] if exact else None,
             "no leak (live bytes 0)": all(v == 0 for v in live),
+            "expert weight bytes identical (sha1)": (off.get("expert_digest") == on.get("expert_digest")
+                                                     if "expert_digest" in on else None),
         }
         print(f"== {fmt}: {on['args']['model']}")
         for k, v in checks.items():
-            print(f"  {'PASS' if v else 'FAIL'}  {k}")
+            print(f"  {'n/a ' if v is None else 'PASS' if v else 'FAIL'}  {k}")
+        if off2 is not None:
+            same2 = sum(a["ids"] == b["ids"] for a, b in zip(off["greedy"], off2["greedy"]))
+            print(f"  off vs off2 (backend spread): greedy {same2}/{len(off['greedy'])} identical, "
+                  f"ppl {off['ppl']:.6f} vs {off2['ppl']:.6f} (|d|={abs(off['ppl'] - off2['ppl']):.3g}); "
+                  f"on vs off |dppl|={abs(off['ppl'] - on['ppl']):.3g}")
         print(f"  greedy: {same}/{len(off['greedy'])} identical, first divergence {first_div}, "
               f"max |dlogprob| over common prefix {max(deltas, default=0):.3g}")
         print(f"  ppl off={off['ppl']:.6f} on={on['ppl']:.6f} ({on['ppl_tokens']} tokens)")

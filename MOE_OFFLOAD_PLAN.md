@@ -522,3 +522,157 @@ Placement vs UVA at equal CPU bytes: oss120 1.31×/1.84×/1.69× decode, 1.30× 
 Known deviation: for MXFP4 the plan counts expert bytes in the checkpoint layout at allocation time
 (`expert_placement.py:140`); the later swizzle pads 2880 → 3072, so the CPU bytes end ~6 % above
 `--cpu-offload-gb` (28.4 → 30.11 GiB; 20b: 4.7 → 4.99). The startup log reports the actual bytes.
+
+# Iteration 2 (2026-12-21): `/implement-moe-offload vllm --interactive`, revising vllm3
+
+## Arguments and requests
+- Target: this checkout (vllm3, branch `moe-offload-gh200-vllm3` on `f07ca063`); interactive mode, same gh1 setup.
+- Push to `feature/gh200-moe-expert-placement-python` when committing.
+- Config as in vllm4 (`MoEPlacementOffloadConfig` under `OffloadConfig.moe_placement`, backend `moe_placement`,
+  `EngineArgs.create_offload_config`, `OffloadConfig.offloads_weights`, `--cpu-offload-moe-gpu-experts`).
+- Reuse `vllm/utils` first: the DLPack code of `extensible_tensor.py` and `numa_utils.py`.
+- PR vllm-project/vllm#73994 review: the re-offload hook must be UVA-only (non-UVA moved Marlin's input to the CPU
+  mid-processing), and a repack that is a view of the same storage (FP8 Marlin `layer.weight.t()`) must not be
+  re-offloaded. Hooking `replace_parameter` alone may not be enough.
+- Experiments: BF16, FP8, MXFP4, plus the Humming and Marlin MoE backends.
+
+## Recon (iteration 2)
+Paths that change expert weights after loading, besides `replace_parameter` with the same name:
+- `unquantized_fused_moe_method.py:257` assigns `layer.w13_weight.data = _maybe_pad_weight(...)` directly (ROCm
+  padding; a no-op on CUDA, but it bypasses the hook).
+- Humming MoE (`quantization/humming.py:792` → `utils/humming/moe.py` `_replace_layer_parameters` →
+  `humming/linear.py:37 replace_layer_parameters`): installs kernel tensors with `set_kernel_parameter` under names
+  that may not exist yet, so `replace_parameter` creates a **new Parameter without the hook**; loaded params it no
+  longer reads are adopted under a new name (`move_parameter`) or retired (`retire_parameter`, data kept).
+- GPTQ/AWQ (`auto_gptq.py:692`): `replace_parameter` per tensor, then aliases `layer.w13_weight = layer.w13_qweight`;
+  a `None` conversion result means the backend rewrote the params itself (Humming).
+- `device_loading_context` (`model_loader/utils.py:217`): any param flagged `_vllm_is_uva_offloaded` that comes back
+  as a new Parameter without the flag is re-offloaded as a whole pinned UVA tensor (wrong for placement).
+- Kernels may keep references taken during processing (`store_params_in_triton` for MXFP4), so re-placing a
+  tensor after the module's processing can leave a kernel reading a GPU copy.
+
+Reusable infrastructure:
+- `vllm/utils/extensible_tensor.py:uint8_tensor_from_ptr`: DLPack `kDLCUDA` uint8 wrapper (no deleter).
+- `vllm/utils/numa_utils.py:get_libnuma`: libnuma handle (`mbind`, `move_pages`, `get_mempolicy`).
+- `current_platform.get_device_numa_node(device)`: the GPU's nearest CPU node (falls back from the CPU-less HBM
+  node via CPU affinity).
+- `vllm/model_executor/utils.py:kernel_parameters`: the live params kernels read, under runtime names.
+
+## Design (iteration 2)
+1. **Config like vllm4.** `MoEPlacementOffloadConfig{counts, policy, cpu_offload_gb, gpu_experts}` in
+   `OffloadConfig.moe_placement`; `offload_backend="moe_placement"` (picked by `auto` when counts are set);
+   `--cpu-offload-gb` becomes the placement budget when `--cpu-offload-moe-counts` is given
+   (`EngineArgs.create_offload_config`); `--cpu-offload-moe-gpu-experts` as the alternative budget;
+   `OffloadConfig.offloads_weights` replaces the `uva.cpu_offload_gb > 0 or prefetch...` checks (direct reload,
+   specialized decode refusals, kimi_k3 dsa).
+2. **Two placement points instead of one.**
+   - Early: `replace_parameter` calls `_vllm_reoffload` only when the result is in **new storage** (PR #73994), so
+     same-storage views (Marlin `.t()`) are left alone; UVA sets the hook only when UVA is on (PR #73994).
+   - Late, the new part: `BaseOffloader.process_weights_done(module)` (no-op by default), called by
+     `process_weights_after_loading` after each quant method. The placement offloader sweeps the module's kernel
+     tensors (`kernel_parameters`, persistent buffers, triton_kernels storages): every expert-major tensor of at least
+     a page that is not in placed memory is placed with the layer's mask, in place (`p.data = placed`), and gets the
+     hook. This covers new Parameters (Humming), direct `.data =` rebinds, new names and same-storage relayouts.
+   - **Hidden-copy check.** Every GPU tensor replaced by either point is tracked with a `StorageWeakRef`; after the
+     sweep, a storage still alive means a kernel kept the GPU copy, and loading fails naming layer, tensor and quant
+     method.
+   - `post_init` no longer tracks construction-time names: it checks every live kernel tensor of every MoE layer.
+3. **Reuse.** DLPack through `uint8_tensor_from_ptr`, extended with an optional release callback (the one owner
+   frees the mapping when torch drops the storage); `mbind`/`move_pages`/`get_mempolicy` through `get_libnuma()`;
+   CPU node from `current_platform.get_device_numa_node`.
+4. **Experiments.** BF16 (Triton), FP8 (Triton, Marlin, Humming), MXFP4 (triton_kernels, Marlin, Humming),
+   GPTQ-Int4 Qwen3-30B-A3B (Marlin, Humming): each off vs on (greedy + logprobs + perplexity + residency after
+   serving + oracle + teardown); Humming runs `off` twice (nondeterministic); then benchmarks vs whole-tensor UVA.
+
+## Implementation (iteration 2, 2026-12-21)
+
+Branch `feature/gh200-moe-expert-placement-python` (from `moe-offload-gh200-vllm3`).
+
+- Config ported from vllm4 (`MoEPlacementOffloadConfig`, `offload_backend="moe_placement"`, `--cpu-offload-moe-gpu-experts`,
+  `EngineArgs.create_offload_config`, `OffloadConfig.offloads_weights` at every manual check incl. `kimi_k3/nvidia/dsa.py`).
+- Reuse: `numa_memory` now uses `mmap.mmap` + `mmap.madvise` (NOHUGEPAGE, POPULATE_WRITE), `get_libnuma()` `mbind`/`move_pages`
+  (CDLL now `use_errno=True`; typed args, no argtypes mutation), `host_memory.pin_tensor`/`unpin_tensor` on a
+  `torch.frombuffer` view, `extensible_tensor.uint8_tensor_from_ptr(..., on_release=)` (new optional arg: one immortal
+  module-level DLPack deleter + callback dict), CPU node from `current_platform.get_device_numa_node`. Removed: own libc,
+  raw syscall numbers, own DLPack structs, cuDeviceGetAttribute ATS probe (NUMA mode implies a coherent C2C system).
+- `replace_parameter`: hook only for a result in new storage (PR #73994). UVA sets the hook only under UVA.
+- Placement after processing: `BaseOffloader.process_weights_done(module)` (called per module in
+  `process_weights_after_loading`) runs the placement sweep: every live kernel parameter (`kernel_parameters`, i.e. new
+  names from Humming's `set_kernel_parameter` too) holding >= a page per expert must be `E` dense expert slabs along dim 0
+  (else RuntimeError naming dtype/shape/strides) and is re-placed with the layer mask unless already placed with it; it
+  gets the hook + flag. Buffers and non-parameter tensors on the layer and its quant method (incl. triton_kernels
+  `.storage.data`) of that size must be in placed memory. Every storage a placed copy replaced must be dead after the
+  sweep (StorageWeakRef), else a kernel kept a GPU copy -> RuntimeError. `post_init` sweeps again (later module hooks),
+  logs per-tensor formats ("MoE expert placement kernel weights"), byte totals and residency.
+- `device_loading_context`: a flagged param replaced by a new Parameter is re-offloaded with the recorded
+  `_vllm_reoffload` (was: whole-tensor UVA, which would have un-placed experts).
+- Same-storage relayout (result smaller than the placed storage, copied into it with another slab) is not hooked under the
+  PR rule; the sweep re-places it. If a kernel wraps it before the sweep, the hidden-copy check fails loudly.
+- Tests: `test_utils` re-offload (equal/smaller/larger/own-view), `test_cpu_offload` (UVA repack + new param through
+  `device_loading_context`; non-UVA stays on device while processing), vllm4 `test_arg_utils` + `test_direct_reload` +
+  AMD mocks, new `test_numa_memory.py` (CPU `expert_slab` layouts; GH200 place/read/residency/release).
+  Local: ruff 0.17.2 format/check and typos clean; py_compile OK (no torch locally).
+
+### Round 12 plan (gh1): `bash moe_offload/gh200/step12.sh`
+env (Humming install check) -> pytest + helper -> GPTQ-Int4 counts -> e2e off/on for bf16_triton, fp8_{triton,marlin,
+humming}, mxfp4_{triton,marlin,humming}, int4_{marlin,humming} (budgets 27/13.5/4.7/7 GiB; Humming off twice).
+
+### Round 12 results (gh1 2026-12-21 15:01–15:43, commit 5933b1e2 + working tree)
+
+Rebuilt in place against torch 2.14.0a0+nv26.08 / CUDA 13.4 (other vllm in the env; import check: vllm from this
+checkout). `_deep_gemm_C` again fails to compile; rest built. humming-kernels 0.1.20, triton 3.8 / triton_kernels.
+- pytest: 261 passed, 2 failed = test bug in `test_expert_slab` (expected `slab * 4`, slab was already bytes); fixed.
+- helper: all PASS (place/reads/replace_parameter equal/smaller/larger/released/mask/release; bw GPU 3790, CPU 371 GB/s).
+- Int4 counts collected (calib, heldout).
+- e2e, all 18 runs exit 0. All 9 configs: placement == oracle, residency 0 misplaced/not present/unbound after load
+  and after serving, live bytes 0 after teardown (2 cycles).
+  - Exact off == on (8/8 greedy, ppl equal): bf16_triton (6.560324), fp8_triton (6.596175), mxfp4_triton (198.296822;
+    triton_kernels Hopper layout w13 (32,5888,1472) strides (8667136,1,5888), scales swizzled and placed, no hidden copy).
+  - Humming (fp8/mxfp4/int4): ppl on == off exactly; greedy differs, as off vs off2 (1/8, 1/8, 4/8 identical).
+  - Marlin (fp8/mxfp4/int4): greedy 2/8, 1/8, 1/8; ppl 6.573792→6.584972, 197.102→196.918, 8.4016→8.3917. Off was run
+    once, so the spread is unknown -> round 13 runs Marlin off twice and compares sha1 of every expert kernel param.
+  - Formats logged per backend (all expert-major dense slabs, re-placed after repack): FP8 Marlin w13 int32
+    (128,128,6144), Humming FP8 int32 same shape; MXFP4 Marlin int32 (32,192,11776) + e8m0 scales (32,96,5888) placed;
+    MXFP4 Humming int32 (32,184,11776); GPTQ Marlin w13_qweight (128,128,3072); GPTQ Humming renamed w13_weight
+    (128,128,3072) (new names from `set_kernel_parameter`, placed by the sweep). Small scales/zeros/biases stay on GPU.
+  - Decode throughput serve 64x256 (off→on, half of expert bytes on CPU): bf16 4114→1710, fp8 triton 6032→2945,
+    fp8 marlin 5443→2713, fp8 humming 5507→2782, mxfp4 triton 5192→3205, mxfp4 marlin 7549→3809,
+    mxfp4 humming 7952→3727, int4 marlin 6457→3992, int4 humming 6562→4173 tok/s.
+
+### Change before round 13 (user suggestion: UVA's `cpu_data = p.data.to("cpu")` staging for peak memory)
+Upstream `uva.py:121` (5abeebdb) is the same as vllm3's `UVAOffloader._offload`; its `current_platform.
+get_accelerator_view_from_cpu_tensor` is not in this base (still `vllm.utils.torch_utils`), so UVA is unchanged.
+Placement now stages the same way where it owns the only reference (construction and the post-processing sweep):
+copy to a CPU tensor with the same strides, rebind the param (frees the GPU copy; `empty_cache` returns it to the
+driver so the HBM NUMA node can back the placed pages), then `place_experts(cpu_src)`, which fills the mapping with a
+CPU copy through its host view. Peak per tensor: max(GPU copy, placed GPU part) instead of their sum. The
+`replace_parameter` hook keeps the direct GPU copy (the caller still holds the source). `NumaNodes` now carries the
+device. Test: `test_place_experts_reads_and_residency` also places from a CPU source.
+
+### Round 13 results (gh1 2026-12-21 15:52–17:32, `step13.sh`: unit, e2e 1 cycle, bench; all steps exit 0)
+- pytest: 265 passed (the `test_expert_slab` fix). helper: all PASS (bw GPU node 3795, CPU node 357 GB/s).
+- e2e, all 9 configs: placement == oracle, residency 0/0/0 after load and after serving, live bytes 0 after
+  teardown, and **every expert kernel tensor byte-identical off vs on (sha1)**. CPU staging changed nothing:
+  outputs as in round 12, load +1 to +5 s (69.9 vs 67.5 s BF16), peak during load equal (KV cache fills HBM in both).
+  - Exact (8/8 greedy, Δlogprob 0, ppl equal): bf16_triton 6.560324, fp8_triton 6.596175, mxfp4_triton 198.296822.
+  - Humming: ppl on == off exactly (fp8 6.578570, mxfp4 195.724479, int4 8.396980); off vs off2 greedy also differs.
+  - Marlin is nondeterministic run to run: off vs off2 greedy 1/8, 1/8, 1/8 and ppl |Δ| 0.00288 (fp8), 0.372
+    (mxfp4), 0.000114 (int4). On vs off |Δppl| 0.0127, 0.921, 0.000493. Expert bytes identical, so placement
+    can only change timing; with one off/off2 pair the spread is not well estimated (on−off is 2.5–4.4× it).
+- Benchmarks (`bench.py`: decode tok/s bs1/bs8/bs64 median of 3, prefill 32×2048; same CPU GiB for placement
+  and whole-tensor UVA of `w13`/`w2` weights or qweights):
+
+| Config | CPU GiB | No offload bs1/bs8/bs64, prefill | Placement | Whole-tensor UVA | Placement / UVA (bs1/bs8/bs64/prefill) | KV tokens base/place/uva |
+|---|---|---|---|---|---|---|
+| bf16_triton | 27 | 247/937/4139, 63k | 219/592/1700, 33k | 118/264/1024, 21k | 1.85/2.24/1.66/1.56 | 339k/634k/625k |
+| fp8_triton | 13.5 | 267/1204/6084, 75k | 244/875/2920, 35k | 168/458/1785, 22k | 1.45/1.91/1.64/1.58 | 638k/786k/784k |
+| fp8_marlin | 13.5 | 237/1162/5661, 44k | 228/858/2804, 32k | 156/445/1472, 20k | 1.46/1.93/1.90/1.60 | 634k/782k/780k |
+| fp8_humming | 13.5 | 242/1159/5613, 64k | 231/842/2853, 32k | 159/442/1482, 18k | 1.45/1.90/1.92/1.76 | 636k/784k/782k |
+| mxfp4_triton | 4.7 | 298/1453/7152, 56k | 256/902/3891, 50k | 212/652/3095, 41k | 1.21/1.38/1.26/1.24 | 3208k/3430k/3427k |
+| mxfp4_marlin | 4.7 | 354/1684/8024, 41k | 295/981/4116, 36k | 235/690/3231, 25k | 1.25/1.42/1.27/1.41 | 3166k/3376k/3375k |
+| mxfp4_humming | 4.7 | 348/1740/8365, 69k | 277/951/3963, 41k | 228/679/3073, 26k | 1.21/1.40/1.29/1.59 | 3176k/3398k/3395k |
+| int4_marlin | 7 | 235/1406/6637, 45k | 230/1155/4090, 41k | 187/710/2567, 31k | 1.23/1.63/1.59/1.33 | 785k/862k/863k |
+| int4_humming | 7 | 236/1427/6748, 64k | 230/1184/4208, 53k | 189/700/2506, 30k | 1.22/1.69/1.68/1.77 | 790k/867k/867k |
+
+  Placement beats whole-tensor UVA at the same CPU bytes in every config and batch size (1.21–2.24× decode,
+  1.24–1.77× prefill), with the same KV capacity gain. Residency after the benchmarks: 0 misplaced in every run.

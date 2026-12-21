@@ -91,6 +91,24 @@ def perplexity(llm, text, chunks, length):
     return math.exp(nll / n), n
 
 
+def expert_digest(model):
+    """sha1 per kernel parameter name over all MoE layers: the bytes kernels read."""
+    import hashlib
+
+    import torch
+
+    from vllm.model_executor.layers.fused_moe.routed_experts import RoutedExperts
+    from vllm.model_executor.utils import kernel_parameters
+
+    h = {}
+    for _, m in model.named_modules():
+        if isinstance(m, RoutedExperts):
+            for n, p in kernel_parameters(m).items():
+                b = p.data.contiguous().view(-1).view(torch.uint8).cpu().numpy()
+                h.setdefault(n, hashlib.sha1()).update(b.tobytes())
+    return {n: d.hexdigest() for n, d in sorted(h.items())}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -145,6 +163,8 @@ def main():
         cyc.update(load_s=round(time.time() - t0, 1), base_nvml=mem.base[0], base_hbm_node=mem.base[1],
                    peak_nvml_load=mem.peak_nvml, peak_hbm_node_load=mem.peak_node,
                    after_load=mem.sample())
+        if cycle == 0:
+            res["expert_digest"] = llm.apply_model(expert_digest)[0]
         if args.mode == "on":
             off = get_offloader()
             cyc["offloader"] = type(off).__name__
