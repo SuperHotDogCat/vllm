@@ -1,0 +1,24 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3.5-122B-A10B-FP8",
+  "mode": "on",
+  "counts": "moe_offload/counts/q122_calib.json",
+  "cpu_offload_gb": 54.0,
+  "engine_args": "{\"moe_backend\": \"triton\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_q122_triton_on.json"
+ },
+ "base_hbm_node_gib": 0.14,
+ "before_process_hbm_node_gib": 63.041,
+ "before_process_torch_reserved_gib": 8.188,
+ "before_process_placed_gpu_gib": 54.0,
+ "torch_max_reserved_gib": 10.516,
+ "after_hbm_node_gib": 63.04,
+ "after_torch_reserved_gib": 8.188,
+ "after_placed_gpu_gib": 54.0,
+ "seconds": 49.0,
+ "peak_hbm_node_gib": {
+  "load": 64.364,
+  "process": 63.04
+ }
+}

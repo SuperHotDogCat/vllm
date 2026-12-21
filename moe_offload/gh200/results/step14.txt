@@ -1,0 +1,328 @@
+==== step14 2026-12-21T17:41:14+09:00 host=gh1 commit=549baf62 dirty=2
+STEPS=spread peak OFF2=humming CYCLES=2 MODEL_ROOT=/workspace/master-research/moe_measurement INT4_MODEL=/workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/
+---- import check
+vllm from /workspace/moeoffloadexperimenttest/vllm3/vllm/vllm/__init__.py 0.1.dev404+g5933b1e22.d20261221 torch 2.14.0a0+4fdf77b940.nv26.08
+---- e2e_fp8_marlin_off1: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_off1.json
+---- e2e_fp8_marlin_off1 exit=0 (112s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=731175) INFO 12-21 17:42:05 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=731175) INFO 12-21 17:42:06 [model_runner.py:464] Model loading took 29.51 GiB memory and 12.060122 seconds
+cycle 0: {"load_s": 35.9, "base_nvml": 628490240, "base_hbm_node": 8781824, "peak_nvml_load": 98681618432, "peak_hbm_node_load": 98061910016, "after_load": [98681618432, 98061910016], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [3025928192, 2406416384]}
+ppl=6.581378 serve={'prompts': 64, 'gen_tokens': 16285, 'seconds': 2.98, 'gen_tok_s': 5467.1} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_off1.json
+---- e2e_fp8_marlin_on1: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_on1.json
+---- e2e_fp8_marlin_on1 exit=0 (81s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=731756) INFO 12-21 17:43:46 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=731756) INFO 12-21 17:43:47 [model_runner.py:464] Model loading took 2.51 GiB memory and 13.499917 seconds
+(MainProcess pid=731756) INFO 12-21 17:43:47 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (128, 128, 6144) strides (786432, 6144, 1); w2_weight torch.int32 (128, 48, 8192) strides (393216, 8192, 1); w13_weight_scale_inv torch.bfloat16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_weight_scale_inv torch.bfloat16 (128, 6, 2048) strides (12288, 2048, 1) GPU
+(MainProcess pid=731756) INFO 12-21 17:43:48 [expert_placement.py:329] MoE expert placement from moe_offload/counts/fp8_calib.json (global policy, cpu_offload_gb=13.5 GiB): 13.5 GiB of experts on GPU, 13.5 GiB on CPU, weighted GPU hit rate 0.8454. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 13.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:79/128@0.843 1:70/128@0.803 2:67/128@0.838 3:62/128@0.811 4:60/128@0.828 5:63/128@0.819 6:58/128@0.814 7:66/128@0.845 8:61/128@0.819 9:62/128@0.846 10:65/128@0.860 11:64/128@0.855 12:59/128@0.826 13:65/128@0.859 14:63/128@0.845 15:61/128@0.850 16:60/128@0.847 17:58/128@0.824 18:59/128@0.826 19:64/128@0.835 20:64/128@0.832 21:63/128@0.858 22:68/128@0.870 23:67/128@0.865 24:63/128@0.854 25:65/128@0.859 26:65/128@0.863 27:63/128@0.864 28:66/128@0.865 
+cycle 0: {"load_s": 35.2, "base_nvml": 1210384384, "base_hbm_node": 590872576, "peak_nvml_load": 98643017728, "peak_hbm_node_load": 98023309312, "after_load": [98643017728, 98023309312], "offloader": "ExpertPlacementOffloader", "expert_bytes": 4718592, "residency_load": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 3072, "residency_after_serving": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 28991029248, "released": 28991029248}, "after_teardown": [2470510592, 1850998784]}
+ppl=6.576948 serve={'prompts': 64, 'gen_tokens': 16236, 'seconds': 5.98, 'gen_tok_s': 2714.1} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_on1.json
+---- e2e_fp8_marlin_off2: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_off2.json
+---- e2e_fp8_marlin_off2 exit=0 (95s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=732332) INFO 12-21 17:45:05 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=732332) INFO 12-21 17:45:06 [model_runner.py:464] Model loading took 29.51 GiB memory and 10.736473 seconds
+cycle 0: {"load_s": 31.6, "base_nvml": 1191510016, "base_hbm_node": 571998208, "peak_nvml_load": 98631155712, "peak_hbm_node_load": 98011643904, "after_load": [98631155712, 98011643904], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [3179872256, 2560557056]}
+ppl=6.576637 serve={'prompts': 64, 'gen_tokens': 16319, 'seconds': 3.0, 'gen_tok_s': 5437.9} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_off2.json
+---- e2e_fp8_marlin_on2: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_on2.json
+---- e2e_fp8_marlin_on2 exit=0 (82s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=732904) INFO 12-21 17:46:43 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=732904) INFO 12-21 17:46:44 [model_runner.py:464] Model loading took 2.51 GiB memory and 13.725204 seconds
+(MainProcess pid=732904) INFO 12-21 17:46:44 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (128, 128, 6144) strides (786432, 6144, 1); w2_weight torch.int32 (128, 48, 8192) strides (393216, 8192, 1); w13_weight_scale_inv torch.bfloat16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_weight_scale_inv torch.bfloat16 (128, 6, 2048) strides (12288, 2048, 1) GPU
+(MainProcess pid=732904) INFO 12-21 17:46:45 [expert_placement.py:329] MoE expert placement from moe_offload/counts/fp8_calib.json (global policy, cpu_offload_gb=13.5 GiB): 13.5 GiB of experts on GPU, 13.5 GiB on CPU, weighted GPU hit rate 0.8454. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 13.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:79/128@0.843 1:70/128@0.803 2:67/128@0.838 3:62/128@0.811 4:60/128@0.828 5:63/128@0.819 6:58/128@0.814 7:66/128@0.845 8:61/128@0.819 9:62/128@0.846 10:65/128@0.860 11:64/128@0.855 12:59/128@0.826 13:65/128@0.859 14:63/128@0.845 15:61/128@0.850 16:60/128@0.847 17:58/128@0.824 18:59/128@0.826 19:64/128@0.835 20:64/128@0.832 21:63/128@0.858 22:68/128@0.870 23:67/128@0.865 24:63/128@0.854 25:65/128@0.859 26:65/128@0.863 27:63/128@0.864 28:66/128@0.865 
+cycle 0: {"load_s": 35.6, "base_nvml": 1361248256, "base_hbm_node": 741933056, "peak_nvml_load": 98589868032, "peak_hbm_node_load": 97970552832, "after_load": [98588884992, 97970159616], "offloader": "ExpertPlacementOffloader", "expert_bytes": 4718592, "residency_load": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 3072, "residency_after_serving": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 28991029248, "released": 28991029248}, "after_teardown": [2611412992, 1992294400]}
+ppl=6.581289 serve={'prompts': 64, 'gen_tokens': 16153, 'seconds': 5.76, 'gen_tok_s': 2804.5} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_on2.json
+---- e2e_fp8_marlin_off3: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_off3.json
+---- e2e_fp8_marlin_off3 exit=0 (94s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=733478) INFO 12-21 17:48:02 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=733478) INFO 12-21 17:48:03 [model_runner.py:464] Model loading took 29.51 GiB memory and 10.861400 seconds
+cycle 0: {"load_s": 31.2, "base_nvml": 1329070080, "base_hbm_node": 709754880, "peak_nvml_load": 98662481920, "peak_hbm_node_load": 98042970112, "after_load": [98662481920, 98042970112], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [2580480000, 1960968192]}
+ppl=6.585170 serve={'prompts': 64, 'gen_tokens': 16349, 'seconds': 3.0, 'gen_tok_s': 5456.3} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_off3.json
+---- e2e_fp8_marlin_on3: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_on3.json
+---- e2e_fp8_marlin_on3 exit=0 (83s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=734050) INFO 12-21 17:49:39 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=734050) INFO 12-21 17:49:40 [model_runner.py:464] Model loading took 2.51 GiB memory and 13.795664 seconds
+(MainProcess pid=734050) INFO 12-21 17:49:40 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (128, 128, 6144) strides (786432, 6144, 1); w2_weight torch.int32 (128, 48, 8192) strides (393216, 8192, 1); w13_weight_scale_inv torch.bfloat16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_weight_scale_inv torch.bfloat16 (128, 6, 2048) strides (12288, 2048, 1) GPU
+(MainProcess pid=734050) INFO 12-21 17:49:41 [expert_placement.py:329] MoE expert placement from moe_offload/counts/fp8_calib.json (global policy, cpu_offload_gb=13.5 GiB): 13.5 GiB of experts on GPU, 13.5 GiB on CPU, weighted GPU hit rate 0.8454. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 13.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:79/128@0.843 1:70/128@0.803 2:67/128@0.838 3:62/128@0.811 4:60/128@0.828 5:63/128@0.819 6:58/128@0.814 7:66/128@0.845 8:61/128@0.819 9:62/128@0.846 10:65/128@0.860 11:64/128@0.855 12:59/128@0.826 13:65/128@0.859 14:63/128@0.845 15:61/128@0.850 16:60/128@0.847 17:58/128@0.824 18:59/128@0.826 19:64/128@0.835 20:64/128@0.832 21:63/128@0.858 22:68/128@0.870 23:67/128@0.865 24:63/128@0.854 25:65/128@0.859 26:65/128@0.863 27:63/128@0.864 28:66/128@0.865 
+cycle 0: {"load_s": 36.6, "base_nvml": 1300299776, "base_hbm_node": 680787968, "peak_nvml_load": 98631417856, "peak_hbm_node_load": 98011906048, "after_load": [98631221248, 98011709440], "offloader": "ExpertPlacementOffloader", "expert_bytes": 4718592, "residency_load": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 3072, "residency_after_serving": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 28991029248, "released": 28991029248}, "after_teardown": [2558590976, 1939275776]}
+ppl=6.579359 serve={'prompts': 64, 'gen_tokens': 16187, 'seconds': 5.69, 'gen_tok_s': 2845.4} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_on3.json
+---- e2e_fp8_marlin_off4: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_off4.json
+---- e2e_fp8_marlin_off4 exit=0 (96s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=734635) INFO 12-21 17:50:59 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=734635) INFO 12-21 17:51:00 [model_runner.py:464] Model loading took 29.51 GiB memory and 10.824976 seconds
+cycle 0: {"load_s": 31.4, "base_nvml": 1277624320, "base_hbm_node": 658309120, "peak_nvml_load": 98614837248, "peak_hbm_node_load": 97995325440, "after_load": [98614837248, 97995325440], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [2540699648, 1921187840]}
+ppl=6.571949 serve={'prompts': 64, 'gen_tokens': 16313, 'seconds': 2.96, 'gen_tok_s': 5508.9} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_off4.json
+---- e2e_fp8_marlin_on4: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_fp8_marlin_on4.json
+---- e2e_fp8_marlin_on4 exit=0 (82s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=735207) INFO 12-21 17:52:38 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=735207) INFO 12-21 17:52:39 [model_runner.py:464] Model loading took 2.51 GiB memory and 13.657273 seconds
+(MainProcess pid=735207) INFO 12-21 17:52:39 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (128, 128, 6144) strides (786432, 6144, 1); w2_weight torch.int32 (128, 48, 8192) strides (393216, 8192, 1); w13_weight_scale_inv torch.bfloat16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_weight_scale_inv torch.bfloat16 (128, 6, 2048) strides (12288, 2048, 1) GPU
+(MainProcess pid=735207) INFO 12-21 17:52:39 [expert_placement.py:329] MoE expert placement from moe_offload/counts/fp8_calib.json (global policy, cpu_offload_gb=13.5 GiB): 13.5 GiB of experts on GPU, 13.5 GiB on CPU, weighted GPU hit rate 0.8454. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 13.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:79/128@0.843 1:70/128@0.803 2:67/128@0.838 3:62/128@0.811 4:60/128@0.828 5:63/128@0.819 6:58/128@0.814 7:66/128@0.845 8:61/128@0.819 9:62/128@0.846 10:65/128@0.860 11:64/128@0.855 12:59/128@0.826 13:65/128@0.859 14:63/128@0.845 15:61/128@0.850 16:60/128@0.847 17:58/128@0.824 18:59/128@0.826 19:64/128@0.835 20:64/128@0.832 21:63/128@0.858 22:68/128@0.870 23:67/128@0.865 24:63/128@0.854 25:65/128@0.859 26:65/128@0.863 27:63/128@0.864 28:66/128@0.865 
+cycle 0: {"load_s": 35.7, "base_nvml": 1261043712, "base_hbm_node": 641531904, "peak_nvml_load": 98594717696, "peak_hbm_node_load": 97975205888, "after_load": [98594521088, 97975009280], "offloader": "ExpertPlacementOffloader", "expert_bytes": 4718592, "residency_load": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 3072, "residency_after_serving": {"pages": 442368, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 14495514624, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 28991029248, "released": 28991029248}, "after_teardown": [2523070464, 1903755264]}
+ppl=6.580513 serve={'prompts': 64, 'gen_tokens': 16298, 'seconds': 5.92, 'gen_tok_s': 2751.3} -> moe_offload/gh200/results/step14/e2e_fp8_marlin_on4.json
+---- e2e_mxfp4_marlin_off1: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off1.json
+---- e2e_mxfp4_marlin_off1 exit=0 (58s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=735781) INFO 12-21 17:53:52 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=735781) INFO 12-21 17:53:52 [model_runner.py:464] Model loading took 13.8 GiB memory and 3.809668 seconds
+cycle 0: {"load_s": 26.0, "base_nvml": 1243676672, "base_hbm_node": 624164864, "peak_nvml_load": 97399078912, "peak_hbm_node_load": 96779370496, "after_load": [97398882304, 96779370496], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [2563506176, 1945894912]}
+ppl=196.955646 serve={'prompts': 64, 'gen_tokens': 15521, 'seconds': 2.09, 'gen_tok_s': 7431.3} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off1.json
+---- e2e_mxfp4_marlin_on1: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on1.json
+---- e2e_mxfp4_marlin_on1 exit=0 (58s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=736347) INFO 12-21 17:54:51 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=736347) INFO 12-21 17:54:51 [model_runner.py:464] Model loading took 3.47 GiB memory and 4.688880 seconds
+(MainProcess pid=736347) INFO 12-21 17:54:51 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (32, 192, 11776) strides (2260992, 11776, 1); w13_weight_scale torch.float8_e8m0fnu (32, 96, 5888) strides (565248, 5888, 1); w2_weight torch.int32 (32, 184, 6144) strides (1130496, 6144, 1); w2_weight_scale torch.float8_e8m0fnu (32, 92, 3072) strides (282624, 3072, 1); w13_bias torch.bfloat16 (32, 5888) strides (5888, 1) GPU; w2_bias torch.bfloat16 (32, 3072) strides (3072, 1) GPU
+(MainProcess pid=736347) INFO 12-21 17:54:51 [expert_placement.py:329] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.6 GiB of experts on GPU, 4.71 GiB on CPU, weighted GPU hit rate 0.8134. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 750 unaligned boundaries, effective GPU bytes +22876160 vs requested, 5.62 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:21/32@0.800 1:20/32@0.813 2:19/32@0.862 3:15/32@0.779 4:15/32@0.774 5:16/32@0.760 6:17/32@0.805 7:19/32@0.824 8:18/32@0.816 9:18/32@0.834 10:15/32@0.821 11:15/32@0.795 12:12/32@0.718 13:15/32@0.777 14:19/32@0.813 15:19/32@0.802 16:23/32@0.916 17:18/32@0.859 18:19/32@0.825 19:18/32@0.807 20:19/32@0.846 21:14/32@0.795 22:19/32@0.868 23:14/32@0.813
+cycle 0: {"load_s": 27.5, "base_nvml": 746913792, "base_hbm_node": 127598592, "peak_nvml_load": 97389314048, "peak_hbm_node_load": 96769605632, "after_load": [97389117440, 96769605632], "offloader": "ExpertPlacementOffloader", "expert_bytes": 14413824, "residency_load": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 417, "residency_after_serving": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 11069816832, "released": 11069816832}, "after_teardown": [1922695168, 1303183360]}
+ppl=197.550125 serve={'prompts': 64, 'gen_tokens': 15643, 'seconds': 4.0, 'gen_tok_s': 3913.7} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on1.json
+---- e2e_mxfp4_marlin_off2: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off2.json
+---- e2e_mxfp4_marlin_off2 exit=0 (57s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=736913) INFO 12-21 17:55:48 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=736913) INFO 12-21 17:55:48 [model_runner.py:464] Model loading took 13.8 GiB memory and 3.524748 seconds
+cycle 0: {"load_s": 25.8, "base_nvml": 733478912, "base_hbm_node": 114163712, "peak_nvml_load": 97394032640, "peak_hbm_node_load": 96774324224, "after_load": [97393836032, 96774324224], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [1914437632, 1295122432]}
+ppl=197.169577 serve={'prompts': 64, 'gen_tokens': 15633, 'seconds': 2.08, 'gen_tok_s': 7517.1} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off2.json
+---- e2e_mxfp4_marlin_on2: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on2.json
+---- e2e_mxfp4_marlin_on2 exit=0 (59s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=737479) INFO 12-21 17:56:46 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=737479) INFO 12-21 17:56:47 [model_runner.py:464] Model loading took 3.47 GiB memory and 4.791601 seconds
+(MainProcess pid=737479) INFO 12-21 17:56:47 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (32, 192, 11776) strides (2260992, 11776, 1); w13_weight_scale torch.float8_e8m0fnu (32, 96, 5888) strides (565248, 5888, 1); w2_weight torch.int32 (32, 184, 6144) strides (1130496, 6144, 1); w2_weight_scale torch.float8_e8m0fnu (32, 92, 3072) strides (282624, 3072, 1); w13_bias torch.bfloat16 (32, 5888) strides (5888, 1) GPU; w2_bias torch.bfloat16 (32, 3072) strides (3072, 1) GPU
+(MainProcess pid=737479) INFO 12-21 17:56:47 [expert_placement.py:329] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.6 GiB of experts on GPU, 4.71 GiB on CPU, weighted GPU hit rate 0.8134. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 750 unaligned boundaries, effective GPU bytes +22876160 vs requested, 5.62 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:21/32@0.800 1:20/32@0.813 2:19/32@0.862 3:15/32@0.779 4:15/32@0.774 5:16/32@0.760 6:17/32@0.805 7:19/32@0.824 8:18/32@0.816 9:18/32@0.834 10:15/32@0.821 11:15/32@0.795 12:12/32@0.718 13:15/32@0.777 14:19/32@0.813 15:19/32@0.802 16:23/32@0.916 17:18/32@0.859 18:19/32@0.825 19:18/32@0.807 20:19/32@0.846 21:14/32@0.795 22:19/32@0.868 23:14/32@0.813
+cycle 0: {"load_s": 28.0, "base_nvml": 724107264, "base_hbm_node": 104792064, "peak_nvml_load": 97391411200, "peak_hbm_node_load": 96771702784, "after_load": [97391214592, 96771702784], "offloader": "ExpertPlacementOffloader", "expert_bytes": 14413824, "residency_load": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 417, "residency_after_serving": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 11069816832, "released": 11069816832}, "after_teardown": [1898512384, 1285292032]}
+ppl=197.647254 serve={'prompts': 64, 'gen_tokens': 15528, 'seconds': 3.96, 'gen_tok_s': 3923.7} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on2.json
+---- e2e_mxfp4_marlin_off3: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off3.json
+---- e2e_mxfp4_marlin_off3 exit=0 (58s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=738047) INFO 12-21 17:57:44 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=738047) INFO 12-21 17:57:44 [model_runner.py:464] Model loading took 13.8 GiB memory and 3.337290 seconds
+cycle 0: {"load_s": 25.5, "base_nvml": 708902912, "base_hbm_node": 89587712, "peak_nvml_load": 97392066560, "peak_hbm_node_load": 96772358144, "after_load": [97391869952, 96772358144], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [2022637568, 1405026304]}
+ppl=197.436736 serve={'prompts': 64, 'gen_tokens': 15576, 'seconds': 2.07, 'gen_tok_s': 7509.6} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off3.json
+---- e2e_mxfp4_marlin_on3: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on3.json
+---- e2e_mxfp4_marlin_on3 exit=0 (58s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=738614) INFO 12-21 17:58:42 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=738614) INFO 12-21 17:58:43 [model_runner.py:464] Model loading took 3.47 GiB memory and 4.758415 seconds
+(MainProcess pid=738614) INFO 12-21 17:58:43 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (32, 192, 11776) strides (2260992, 11776, 1); w13_weight_scale torch.float8_e8m0fnu (32, 96, 5888) strides (565248, 5888, 1); w2_weight torch.int32 (32, 184, 6144) strides (1130496, 6144, 1); w2_weight_scale torch.float8_e8m0fnu (32, 92, 3072) strides (282624, 3072, 1); w13_bias torch.bfloat16 (32, 5888) strides (5888, 1) GPU; w2_bias torch.bfloat16 (32, 3072) strides (3072, 1) GPU
+(MainProcess pid=738614) INFO 12-21 17:58:43 [expert_placement.py:329] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.6 GiB of experts on GPU, 4.71 GiB on CPU, weighted GPU hit rate 0.8134. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 750 unaligned boundaries, effective GPU bytes +22876160 vs requested, 5.62 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:21/32@0.800 1:20/32@0.813 2:19/32@0.862 3:15/32@0.779 4:15/32@0.774 5:16/32@0.760 6:17/32@0.805 7:19/32@0.824 8:18/32@0.816 9:18/32@0.834 10:15/32@0.821 11:15/32@0.795 12:12/32@0.718 13:15/32@0.777 14:19/32@0.813 15:19/32@0.802 16:23/32@0.916 17:18/32@0.859 18:19/32@0.825 19:18/32@0.807 20:19/32@0.846 21:14/32@0.795 22:19/32@0.868 23:14/32@0.813
+cycle 0: {"load_s": 27.9, "base_nvml": 688521216, "base_hbm_node": 69009408, "peak_nvml_load": 97385971712, "peak_hbm_node_load": 96766263296, "after_load": [97385775104, 96766263296], "offloader": "ExpertPlacementOffloader", "expert_bytes": 14413824, "residency_load": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 417, "residency_after_serving": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 11069816832, "released": 11069816832}, "after_teardown": [1868627968, 1255407616]}
+ppl=197.551109 serve={'prompts': 64, 'gen_tokens': 15650, 'seconds': 3.99, 'gen_tok_s': 3926.8} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on3.json
+---- e2e_mxfp4_marlin_off4: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off4.json
+---- e2e_mxfp4_marlin_off4 exit=0 (59s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=739182) INFO 12-21 17:59:40 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=739182) INFO 12-21 17:59:40 [model_runner.py:464] Model loading took 13.8 GiB memory and 3.508125 seconds
+cycle 0: {"load_s": 25.5, "base_nvml": 680067072, "base_hbm_node": 60555264, "peak_nvml_load": 97390166016, "peak_hbm_node_load": 96770457600, "after_load": [97389969408, 96770457600], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [2400845824, 1783824384]}
+ppl=196.870055 serve={'prompts': 64, 'gen_tokens': 15585, 'seconds': 2.08, 'gen_tok_s': 7503.8} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_off4.json
+---- e2e_mxfp4_marlin_on4: moe_offload/e2e_check.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on4.json
+---- e2e_mxfp4_marlin_on4 exit=0 (58s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=739747) INFO 12-21 18:00:39 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=739747) INFO 12-21 18:00:40 [model_runner.py:464] Model loading took 3.47 GiB memory and 4.766948 seconds
+(MainProcess pid=739747) INFO 12-21 18:00:40 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_weight torch.int32 (32, 192, 11776) strides (2260992, 11776, 1); w13_weight_scale torch.float8_e8m0fnu (32, 96, 5888) strides (565248, 5888, 1); w2_weight torch.int32 (32, 184, 6144) strides (1130496, 6144, 1); w2_weight_scale torch.float8_e8m0fnu (32, 92, 3072) strides (282624, 3072, 1); w13_bias torch.bfloat16 (32, 5888) strides (5888, 1) GPU; w2_bias torch.bfloat16 (32, 3072) strides (3072, 1) GPU
+(MainProcess pid=739747) INFO 12-21 18:00:40 [expert_placement.py:329] MoE expert placement from moe_offload/counts/mxfp4_calib.json (global policy, cpu_offload_gb=4.7 GiB): 5.6 GiB of experts on GPU, 4.71 GiB on CPU, weighted GPU hit rate 0.8134. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 750 unaligned boundaries, effective GPU bytes +22876160 vs requested, 5.62 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:21/32@0.800 1:20/32@0.813 2:19/32@0.862 3:15/32@0.779 4:15/32@0.774 5:16/32@0.760 6:17/32@0.805 7:19/32@0.824 8:18/32@0.816 9:18/32@0.834 10:15/32@0.821 11:15/32@0.795 12:12/32@0.718 13:15/32@0.777 14:19/32@0.813 15:19/32@0.802 16:23/32@0.916 17:18/32@0.859 18:19/32@0.825 19:18/32@0.807 20:19/32@0.846 21:14/32@0.795 22:19/32@0.868 23:14/32@0.813
+cycle 0: {"load_s": 27.7, "base_nvml": 674103296, "base_hbm_node": 54984704, "peak_nvml_load": 97390493696, "peak_hbm_node_load": 96770785280, "after_load": [97390297088, 96770785280], "offloader": "ExpertPlacementOffloader", "expert_bytes": 14413824, "residency_load": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 417, "residency_after_serving": {"pages": 168912, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6033440768, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 11069816832, "released": 11069816832}, "after_teardown": [1839726592, 1226506240]}
+ppl=197.789466 serve={'prompts': 64, 'gen_tokens': 15431, 'seconds': 4.01, 'gen_tok_s': 3845.6} -> moe_offload/gh200/results/step14/e2e_mxfp4_marlin_on4.json
+---- e2e_int4_marlin_off1: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_off1.json
+---- e2e_int4_marlin_off1 exit=0 (76s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=740327) INFO 12-21 18:01:45 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=740327) INFO 12-21 18:01:50 [model_runner.py:464] Model loading took 15.68 GiB memory and 17.977325 seconds
+cycle 0: {"load_s": 37.8, "base_nvml": 650706944, "base_hbm_node": 31195136, "peak_nvml_load": 98668707840, "peak_hbm_node_load": 98046902272, "after_load": [98668707840, 98046902272], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [1979187200, 1361575936]}
+ppl=8.381963 serve={'prompts': 64, 'gen_tokens': 16384, 'seconds': 2.54, 'gen_tok_s': 6449.8} -> moe_offload/gh200/results/step14/e2e_int4_marlin_off1.json
+---- e2e_int4_marlin_on1: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_on1.json
+---- e2e_int4_marlin_on1 exit=0 (74s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=740895) INFO 12-21 18:03:03 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=740895) INFO 12-21 18:03:08 [model_runner.py:464] Model loading took 2.18 GiB memory and 19.191729 seconds
+(MainProcess pid=740895) INFO 12-21 18:03:08 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_qweight torch.int32 (128, 128, 3072) strides (393216, 3072, 1); w2_qweight torch.int32 (128, 48, 4096) strides (196608, 4096, 1); w13_scales torch.float16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_scales torch.float16 (128, 6, 2048) strides (12288, 2048, 1) GPU; w13_qzeros torch.int32 (128, 16, 192) strides (3072, 192, 1) GPU; w2_qzeros torch.int32 (128, 6, 256) strides (1536, 256, 1) GPU
+(MainProcess pid=740895) INFO 12-21 18:03:08 [expert_placement.py:329] MoE expert placement from moe_offload/counts/int4_calib.json (global policy, cpu_offload_gb=7.0 GiB): 6.5 GiB of experts on GPU, 7.0 GiB on CPU, weighted GPU hit rate 0.8120. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 6.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:78/128@0.821 1:67/128@0.775 2:68/128@0.829 3:62/128@0.786 4:60/128@0.806 5:61/128@0.794 6:59/128@0.796 7:61/128@0.799 8:60/128@0.786 9:55/128@0.772 10:63/128@0.818 11:62/128@0.802 12:56/128@0.774 13:60/128@0.813 14:60/128@0.800 15:61/128@0.819 16:60/128@0.821 17:59/128@0.807 18:56/128@0.786 19:62/128@0.804 20:68/128@0.835 21:62/128@0.825 22:66/128@0.836 23:66/128@0.831 24:59/128@0.801 25:64/128@0.838 26:63/128@0.822 27:59/128@0.803 28:65/128@0.836 29:
+cycle 0: {"load_s": 40.0, "base_nvml": 646119424, "base_hbm_node": 26607616, "peak_nvml_load": 98596880384, "peak_hbm_node_load": 97972977664, "after_load": [98596880384, 97972977664], "offloader": "ExpertPlacementOffloader", "expert_bytes": 2359296, "residency_load": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 2958, "residency_after_serving": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 14495514624, "released": 14495514624}, "after_teardown": [1968504832, 1351090176]}
+ppl=8.389915 serve={'prompts': 64, 'gen_tokens': 16373, 'seconds': 4.11, 'gen_tok_s': 3979.1} -> moe_offload/gh200/results/step14/e2e_int4_marlin_on1.json
+---- e2e_int4_marlin_off2: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_off2.json
+---- e2e_int4_marlin_off2 exit=0 (74s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=741476) INFO 12-21 18:04:15 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=741476) INFO 12-21 18:04:20 [model_runner.py:464] Model loading took 15.68 GiB memory and 17.726344 seconds
+cycle 0: {"load_s": 37.2, "base_nvml": 637730816, "base_hbm_node": 18219008, "peak_nvml_load": 98663071744, "peak_hbm_node_load": 98041266176, "after_load": [98663071744, 98043363328], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [1972830208, 1355218944]}
+ppl=8.392253 serve={'prompts': 64, 'gen_tokens': 16310, 'seconds': 2.53, 'gen_tok_s': 6452.9} -> moe_offload/gh200/results/step14/e2e_int4_marlin_off2.json
+---- e2e_int4_marlin_on2: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_on2.json
+---- e2e_int4_marlin_on2 exit=0 (74s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=742040) INFO 12-21 18:05:31 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=742040) INFO 12-21 18:05:36 [model_runner.py:464] Model loading took 2.18 GiB memory and 19.077548 seconds
+(MainProcess pid=742040) INFO 12-21 18:05:36 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_qweight torch.int32 (128, 128, 3072) strides (393216, 3072, 1); w2_qweight torch.int32 (128, 48, 4096) strides (196608, 4096, 1); w13_scales torch.float16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_scales torch.float16 (128, 6, 2048) strides (12288, 2048, 1) GPU; w13_qzeros torch.int32 (128, 16, 192) strides (3072, 192, 1) GPU; w2_qzeros torch.int32 (128, 6, 256) strides (1536, 256, 1) GPU
+(MainProcess pid=742040) INFO 12-21 18:05:36 [expert_placement.py:329] MoE expert placement from moe_offload/counts/int4_calib.json (global policy, cpu_offload_gb=7.0 GiB): 6.5 GiB of experts on GPU, 7.0 GiB on CPU, weighted GPU hit rate 0.8120. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 6.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:78/128@0.821 1:67/128@0.775 2:68/128@0.829 3:62/128@0.786 4:60/128@0.806 5:61/128@0.794 6:59/128@0.796 7:61/128@0.799 8:60/128@0.786 9:55/128@0.772 10:63/128@0.818 11:62/128@0.802 12:56/128@0.774 13:60/128@0.813 14:60/128@0.800 15:61/128@0.819 16:60/128@0.821 17:59/128@0.807 18:56/128@0.786 19:62/128@0.804 20:68/128@0.835 21:62/128@0.825 22:66/128@0.836 23:66/128@0.831 24:59/128@0.801 25:64/128@0.838 26:63/128@0.822 27:59/128@0.803 28:65/128@0.836 29:
+cycle 0: {"load_s": 39.6, "base_nvml": 641466368, "base_hbm_node": 21757952, "peak_nvml_load": 98592489472, "peak_hbm_node_load": 97972781056, "after_load": [98592489472, 97972781056], "offloader": "ExpertPlacementOffloader", "expert_bytes": 2359296, "residency_load": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 2958, "residency_after_serving": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 14495514624, "released": 14495514624}, "after_teardown": [1965490176, 1348075520]}
+ppl=8.396954 serve={'prompts': 64, 'gen_tokens': 16369, 'seconds': 4.12, 'gen_tok_s': 3974.3} -> moe_offload/gh200/results/step14/e2e_int4_marlin_on2.json
+---- e2e_int4_marlin_off3: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_off3.json
+---- e2e_int4_marlin_off3 exit=0 (75s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=742603) INFO 12-21 18:06:43 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=742603) INFO 12-21 18:06:48 [model_runner.py:464] Model loading took 15.68 GiB memory and 17.860741 seconds
+cycle 0: {"load_s": 37.4, "base_nvml": 634650624, "base_hbm_node": 14942208, "peak_nvml_load": 98660843520, "peak_hbm_node_load": 98041135104, "after_load": [98660843520, 98041135104], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [1970667520, 1353252864]}
+ppl=8.398883 serve={'prompts': 64, 'gen_tokens': 16367, 'seconds': 2.54, 'gen_tok_s': 6446.3} -> moe_offload/gh200/results/step14/e2e_int4_marlin_off3.json
+---- e2e_int4_marlin_on3: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_on3.json
+---- e2e_int4_marlin_on3 exit=0 (73s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=743172) INFO 12-21 18:07:59 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=743172) INFO 12-21 18:08:04 [model_runner.py:464] Model loading took 2.18 GiB memory and 19.089494 seconds
+(MainProcess pid=743172) INFO 12-21 18:08:04 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_qweight torch.int32 (128, 128, 3072) strides (393216, 3072, 1); w2_qweight torch.int32 (128, 48, 4096) strides (196608, 4096, 1); w13_scales torch.float16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_scales torch.float16 (128, 6, 2048) strides (12288, 2048, 1) GPU; w13_qzeros torch.int32 (128, 16, 192) strides (3072, 192, 1) GPU; w2_qzeros torch.int32 (128, 6, 256) strides (1536, 256, 1) GPU
+(MainProcess pid=743172) INFO 12-21 18:08:04 [expert_placement.py:329] MoE expert placement from moe_offload/counts/int4_calib.json (global policy, cpu_offload_gb=7.0 GiB): 6.5 GiB of experts on GPU, 7.0 GiB on CPU, weighted GPU hit rate 0.8120. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 6.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:78/128@0.821 1:67/128@0.775 2:68/128@0.829 3:62/128@0.786 4:60/128@0.806 5:61/128@0.794 6:59/128@0.796 7:61/128@0.799 8:60/128@0.786 9:55/128@0.772 10:63/128@0.818 11:62/128@0.802 12:56/128@0.774 13:60/128@0.813 14:60/128@0.800 15:61/128@0.819 16:60/128@0.821 17:59/128@0.807 18:56/128@0.786 19:62/128@0.804 20:68/128@0.835 21:62/128@0.825 22:66/128@0.836 23:66/128@0.831 24:59/128@0.801 25:64/128@0.838 26:63/128@0.822 27:59/128@0.803 28:65/128@0.836 29:
+cycle 0: {"load_s": 39.2, "base_nvml": 639238144, "base_hbm_node": 19529728, "peak_nvml_load": 98591375360, "peak_hbm_node_load": 97971666944, "after_load": [98591375360, 97971666944], "offloader": "ExpertPlacementOffloader", "expert_bytes": 2359296, "residency_load": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 2958, "residency_after_serving": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 14495514624, "released": 14495514624}, "after_teardown": [1967718400, 1350500352]}
+ppl=8.401304 serve={'prompts': 64, 'gen_tokens': 16349, 'seconds': 4.09, 'gen_tok_s': 3993.4} -> moe_offload/gh200/results/step14/e2e_int4_marlin_on3.json
+---- e2e_int4_marlin_off4: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_off4.json
+---- e2e_int4_marlin_off4 exit=0 (75s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=743739) INFO 12-21 18:09:11 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=743739) INFO 12-21 18:09:15 [model_runner.py:464] Model loading took 15.68 GiB memory and 17.593835 seconds
+cycle 0: {"load_s": 37.3, "base_nvml": 635961344, "base_hbm_node": 16252928, "peak_nvml_load": 98659074048, "peak_hbm_node_load": 98037465088, "after_load": [98659074048, 98039365632], "live_bytes_after_teardown": 0, "counters": {"mapped": 0, "released": 0}, "after_teardown": [1966080000, 1348534272]}
+ppl=8.388185 serve={'prompts': 64, 'gen_tokens': 16347, 'seconds': 2.53, 'gen_tok_s': 6470.2} -> moe_offload/gh200/results/step14/e2e_int4_marlin_off4.json
+---- e2e_int4_marlin_on4: moe_offload/e2e_check.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "marlin"} --out moe_offload/gh200/results/step14/e2e_int4_marlin_on4.json
+---- e2e_int4_marlin_on4 exit=0 (73s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=744301) INFO 12-21 18:10:27 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+(MainProcess pid=744301) INFO 12-21 18:10:32 [model_runner.py:464] Model loading took 2.18 GiB memory and 19.287454 seconds
+(MainProcess pid=744301) INFO 12-21 18:10:32 [expert_placement.py:295] MoE expert placement kernel weights (GPU: kept in GPU memory): w13_qweight torch.int32 (128, 128, 3072) strides (393216, 3072, 1); w2_qweight torch.int32 (128, 48, 4096) strides (196608, 4096, 1); w13_scales torch.float16 (128, 16, 1536) strides (24576, 1536, 1) GPU; w2_scales torch.float16 (128, 6, 2048) strides (12288, 2048, 1) GPU; w13_qzeros torch.int32 (128, 16, 192) strides (3072, 192, 1) GPU; w2_qzeros torch.int32 (128, 6, 256) strides (1536, 256, 1) GPU
+(MainProcess pid=744301) INFO 12-21 18:10:32 [expert_placement.py:329] MoE expert placement from moe_offload/counts/int4_calib.json (global policy, cpu_offload_gb=7.0 GiB): 6.5 GiB of experts on GPU, 7.0 GiB on CPU, weighted GPU hit rate 0.8120. Backend numa (driver NUMA mode, ATS): page 64 KiB, boundary pages to GPU, 0 unaligned boundaries, effective GPU bytes +0 vs requested, 6.5 GiB resident on the GPU node. Per layer GPU/all@hit rate: 0:78/128@0.821 1:67/128@0.775 2:68/128@0.829 3:62/128@0.786 4:60/128@0.806 5:61/128@0.794 6:59/128@0.796 7:61/128@0.799 8:60/128@0.786 9:55/128@0.772 10:63/128@0.818 11:62/128@0.802 12:56/128@0.774 13:60/128@0.813 14:60/128@0.800 15:61/128@0.819 16:60/128@0.821 17:59/128@0.807 18:56/128@0.786 19:62/128@0.804 20:68/128@0.835 21:62/128@0.825 22:66/128@0.836 23:66/128@0.831 24:59/128@0.801 25:64/128@0.838 26:63/128@0.822 27:59/128@0.803 28:65/128@0.836 29:
+cycle 0: {"load_s": 39.5, "base_nvml": 634912768, "base_hbm_node": 15400960, "peak_nvml_load": 98589802496, "peak_hbm_node_load": 97970094080, "after_load": [98589802496, 97970094080], "offloader": "ExpertPlacementOffloader", "expert_bytes": 2359296, "residency_load": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "oracle_equal": true, "oracle_diff_layers": [], "n_gpu_pairs": 2958, "residency_after_serving": {"pages": 221184, "misplaced": 0, "not_present": 0, "unbound_vmas": 0, "gpu_bytes": 6978797568, "samples": []}, "live_bytes_after_teardown": 0, "counters": {"mapped": 14495514624, "released": 14495514624}, "after_teardown": [1966931968, 1349517312]}
+ppl=8.393746 serve={'prompts': 64, 'gen_tokens': 16333, 'seconds': 4.1, 'gen_tok_s': 3987.6} -> moe_offload/gh200/results/step14/e2e_int4_marlin_on4.json
+==== spread
+== fp8_marlin: 4 off, 4 on
+  ppl off 6.581378 6.576637 6.585170 6.571949
+  ppl on  6.576948 6.581289 6.579359 6.580513
+  off mean 6.578783 sd 0.005740 range 0.013221
+  on  mean 6.579527 sd 0.001894 range 0.004342
+  mean(on) - mean(off) +0.000744, permutation p 0.857
+  greedy identical: off/off 1-2/8 (mean 1.2), on/on 0-2/8 (mean 1.2), off/on 0-2/8 (mean 1.1)
+  expert weight digests: all equal
+  PASS  offload on within the backend's run-to-run spread
+== mxfp4_marlin: 4 off, 4 on
+  ppl off 196.955646 197.169577 197.436736 196.870055
+  ppl on  197.550125 197.647254 197.551109 197.789466
+  off mean 197.108004 sd 0.252777 range 0.566681
+  on  mean 197.634489 sd 0.112917 range 0.239342
+  mean(on) - mean(off) +0.526485, permutation p 0.029
+  greedy identical: off/off 0-4/8 (mean 2.2), on/on 1-4/8 (mean 2.7), off/on 0-4/8 (mean 2.1)
+  expert weight digests: all equal
+  FAIL  offload on within the backend's run-to-run spread
+== int4_marlin: 4 off, 4 on
+  ppl off 8.381963 8.392253 8.398883 8.388185
+  ppl on  8.389915 8.396954 8.401304 8.393746
+  off mean 8.390321 sd 0.007105 range 0.016920
+  on  mean 8.395480 sd 0.004833 range 0.011389
+  mean(on) - mean(off) +0.005159, permutation p 0.286
+  greedy identical: off/off 1-5/8 (mean 2.2), on/on 2-3/8 (mean 2.2), off/on 1-5/8 (mean 2.6)
+  expert weight digests: all equal
+  PASS  offload on within the backend's run-to-run spread
+---- peak_bf16_triton_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking --mode off --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_bf16_triton_off.json
+---- peak_bf16_triton_off exit=0 (28s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=744870) INFO 12-21 18:11:38 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_bf16_triton_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking --mode on --counts moe_offload/counts/bf16_calib.json --cpu-offload-gb 27 --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_bf16_triton_on.json
+---- peak_bf16_triton_on exit=0 (33s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=745221) INFO 12-21 18:12:10 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_triton_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_triton_off.json
+---- peak_fp8_triton_off exit=0 (26s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=745573) INFO 12-21 18:12:37 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_triton_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_triton_on.json
+---- peak_fp8_triton_on exit=0 (30s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=745919) INFO 12-21 18:13:06 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_marlin_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_marlin_off.json
+---- peak_fp8_marlin_off exit=0 (26s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=746267) INFO 12-21 18:13:32 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_marlin_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_marlin_on.json
+---- peak_fp8_marlin_on exit=0 (31s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=746615) INFO 12-21 18:14:02 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_humming_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode off --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_humming_off.json
+---- peak_fp8_humming_off exit=0 (30s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=746963) INFO 12-21 18:14:30 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_fp8_humming_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8 --mode on --counts moe_offload/counts/fp8_calib.json --cpu-offload-gb 13.5 --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_fp8_humming_on.json
+---- peak_fp8_humming_on exit=0 (33s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=747311) INFO 12-21 18:15:03 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_mxfp4_triton_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_triton_off.json
+---- peak_mxfp4_triton_off exit=0 (22s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=747660) INFO 12-21 18:15:28 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPMonolithic
+---- peak_mxfp4_triton_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_triton_on.json
+---- peak_mxfp4_triton_on exit=0 (25s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=748050) INFO 12-21 18:15:51 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPMonolithic
+---- peak_mxfp4_marlin_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_marlin_off.json
+---- peak_mxfp4_marlin_off exit=0 (21s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=748440) INFO 12-21 18:16:15 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_mxfp4_marlin_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_marlin_on.json
+---- peak_mxfp4_marlin_on exit=0 (23s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=748785) INFO 12-21 18:16:37 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_mxfp4_humming_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode off --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_humming_off.json
+---- peak_mxfp4_humming_off exit=0 (23s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=749130) INFO 12-21 18:16:58 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_mxfp4_humming_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/gpt-oss-20b --mode on --counts moe_offload/counts/mxfp4_calib.json --cpu-offload-gb 4.7 --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_mxfp4_humming_on.json
+---- peak_mxfp4_humming_on exit=0 (27s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=749477) INFO 12-21 18:17:23 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_int4_marlin_off: moe_offload/load_peak.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_int4_marlin_off.json
+---- peak_int4_marlin_off exit=0 (33s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=749824) INFO 12-21 18:17:56 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_int4_marlin_on: moe_offload/load_peak.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "marlin", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_int4_marlin_on.json
+---- peak_int4_marlin_on exit=0 (37s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=750170) INFO 12-21 18:18:32 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_int4_humming_off: moe_offload/load_peak.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode off --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_int4_humming_off.json
+---- peak_int4_humming_off exit=0 (33s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=750514) INFO 12-21 18:19:07 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_int4_humming_on: moe_offload/load_peak.py --model /workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/ --mode on --counts moe_offload/counts/int4_calib.json --cpu-offload-gb 7 --engine-args {"moe_backend": "humming", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_int4_humming_on.json
+---- peak_int4_humming_on exit=0 (35s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=750860) INFO 12-21 18:19:41 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+---- peak_q122_triton_off: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3.5-122B-A10B-FP8 --mode off --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_q122_triton_off.json
+---- peak_q122_triton_off exit=0 (39s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+[rank0]:[W1221 18:20:25.002328082 CUDACachingAllocator.cpp:3936] memory allocation failed with OOM on device 0 while trying to allocate 1610612736 bytes (free: 333971456, total: 102005473280).
+[rank0]:[W1221 18:20:25.020671558 CUDACachingAllocator.cpp:3936] memory allocation failed with OOM on device 0 while trying to allocate 1610612736 bytes (free: 333971456, total: 102005473280).
+---- peak_q122_triton_on: moe_offload/load_peak.py --model /workspace/master-research/moe_measurement/Qwen3.5-122B-A10B-FP8 --mode on --counts moe_offload/counts/q122_calib.json --cpu-offload-gb 54 --engine-args {"moe_backend": "triton", "max_num_seqs": 256} --out moe_offload/gh200/results/step14/peak_q122_triton_on.json
+---- peak_q122_triton_on exit=0 (62s)
+Optional module torchcodec.decoders is installed but failed to import: No module named 'torchcodec'
+(MainProcess pid=751846) INFO 12-21 18:21:26 [base.py:396] Using MoEPrepareAndFinalizeNoDPEPModular
+==== load peak (GiB on the HBM node above the base; load = build + checkpoint, process = repack)
+run                      peak load before proc peak proc   after placed GPU torch max  error
+bf16_triton_off              57.95       57.70     57.70   57.70        0.0    57.217  
+bf16_triton_on               31.49       30.70     30.70   30.70       27.0     4.262  
+fp8_humming_off              30.22       29.97     31.58   30.44        0.0    30.846  
+fp8_humming_on               16.55       16.47     18.08   16.94       13.5     3.846  
+fp8_marlin_off               30.22       29.97     31.41   30.44        0.0     30.68  
+fp8_marlin_on                16.47       16.47     17.92   16.94       13.5      3.68  
+fp8_triton_off               30.22       29.97     29.97   29.97        0.0    29.482  
+fp8_triton_on                16.47       16.47     16.47   16.47       13.5      2.59  
+int4_humming_off             16.50       16.50     17.36   16.50        0.0    16.631  
+int4_humming_on               9.50        9.50     10.36    9.50        6.5     3.131  
+int4_marlin_off              16.50       16.50     17.38   16.50        0.0    16.652  
+int4_marlin_on                9.39        9.39     10.27    9.39        6.5     3.152  
+mxfp4_humming_off            13.80       13.80     23.96   14.53        0.0    23.232  
+mxfp4_humming_on              8.94        8.94     10.18    9.34       5.07     4.354  
+mxfp4_marlin_off             15.02       14.63     15.14   14.63        0.0    14.408  
+mxfp4_marlin_on              10.25        9.86     10.38    9.86      5.619     4.025  
+mxfp4_triton_off             13.80       13.80     26.84   14.56        0.0    26.105  
+mxfp4_triton_on               9.04        9.04     13.13    9.46       5.07     7.209  
+q122_triton_off              94.80           -         -       -          -    93.807  OutOfMemoryError: CUDA out of memory. Tried to allocate 1.50 GiB. GPU 0 has a total capacity of 95.00 GiB of which 318.5
+q122_triton_on               64.22       62.90     62.90   62.90       54.0    10.516  
+==== step14 done 2026-12-21T18:21:27+09:00

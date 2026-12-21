@@ -676,3 +676,59 @@ device. Test: `test_place_experts_reads_and_residency` also places from a CPU so
 
   Placement beats whole-tensor UVA at the same CPU bytes in every config and batch size (1.21–2.24× decode,
   1.24–1.77× prefill), with the same KV capacity gain. Residency after the benchmarks: 0 misplaced in every run.
+
+### Round 14 plan (user request: Marlin spread and load-time peak), `bash moe_offload/gh200/step14.sh`
+- **spread**: fp8/mxfp4/int4 Marlin, 4 × off and 4 × on each (`e2e_check.py`, 1 load cycle), then
+  `moe_offload/spread.py`: per-run ppl, group mean/sd/range, exact permutation test of mean(on) − mean(off)
+  (70 splits, smallest p 0.029), greedy agreement off/off, on/on, off/on, and equal expert digests across all 8.
+  PASS when p ≥ 0.05 and digests are equal.
+- **peak**: `moe_offload/load_peak.py` patches `BaseModelLoader.load_model` in-process, samples the HBM node's
+  MemUsed every ~2 ms (counts cudaMalloc and placed pages), split into load (build + checkpoint) and process
+  (`process_weights_after_loading`), records torch max reserved and placed GPU bytes, and stops after
+  `load_model` (no profile run, no KV cache). Off and on for the 9 configs and for Qwen3.5-122B-A10B-FP8 at
+  54 GiB, whose off run is expected to fail out of memory. Not covered: `post_init` (a sweep that allocates
+  nothing when every tensor is already placed).
+
+### Round 14 results (gh1 2026-12-21 17:41–18:21, all 44 runs exit 0)
+**Marlin spread** (4 × off, 4 × on, separate processes; expert digests equal in all 24 runs):
+
+| Config | ppl off mean ± sd (range) | ppl on mean ± sd (range) | on − off | perm. p | greedy same off/off, on/on, off/on |
+|---|---|---|---|---|---|
+| fp8_marlin | 6.578783 ± 0.0057 (0.0132) | 6.579527 ± 0.0019 (0.0043) | +0.0007 | 0.857 PASS | 1.2, 1.2, 1.1 of 8 |
+| mxfp4_marlin | 197.1080 ± 0.253 (0.567) | 197.6345 ± 0.113 (0.239) | +0.526 | 0.029 FAIL | 2.2, 2.7, 2.1 of 8 |
+| int4_marlin | 8.390321 ± 0.0071 (0.0169) | 8.395480 ± 0.0048 (0.0114) | +0.0052 | 0.286 PASS | 2.2, 2.2, 2.6 of 8 |
+
+MXFP4 Marlin, pooled over rounds 12–14: 7 off runs 196.81–197.44; the 5 on runs since CPU staging (round 13+)
+197.55–198.10, all above every off run; the 1 on run before staging (round 12) 196.92, inside the off range.
+Greedy agreement is the same within and across groups, and the bytes are identical, so this is a shift of a
+nondeterministic backend's distribution, not wrong data. Cause open -> round 15 probe.
+
+**Peak HBM during load** (`load_peak.py`, GiB on the HBM node above the base; load = build + checkpoint, process =
+`process_weights_after_loading`, stopped before profiling/KV):
+
+| Config | off: peak load / peak process / after | on: peak load / peak process / after | placed GPU | on − off after |
+|---|---|---|---|---|
+| bf16_triton (27 GiB) | 57.95 / 57.70 / 57.70 | 31.49 / 30.70 / 30.70 | 27.0 | −27.0 |
+| fp8_triton (13.5) | 30.22 / 29.97 / 29.97 | 16.47 / 16.47 / 16.47 | 13.5 | −13.5 |
+| fp8_marlin | 30.22 / 31.41 / 30.44 | 16.47 / 17.92 / 16.94 | 13.5 | −13.5 |
+| fp8_humming | 30.22 / 31.58 / 30.44 | 16.55 / 18.08 / 16.94 | 13.5 | −13.5 |
+| mxfp4_triton (4.7) | 13.80 / 26.84 / 14.56 | 9.04 / 13.13 / 9.46 | 5.07 | −5.10 |
+| mxfp4_marlin | 15.02 / 15.14 / 14.63 | 10.25 / 10.38 / 9.86 | 5.62 | −4.77 |
+| mxfp4_humming | 13.80 / 23.96 / 14.53 | 8.94 / 10.18 / 9.34 | 5.07 | −5.19 |
+| int4_marlin (7) | 16.50 / 17.38 / 16.50 | 9.39 / 10.27 / 9.39 | 6.5 | −7.11 |
+| int4_humming | 16.50 / 17.36 / 16.50 | 9.50 / 10.36 / 9.50 | 6.5 | −7.00 |
+| Qwen3.5-122B-A10B-FP8 (54) | OOM at 94.80 ("Tried to allocate 1.50 GiB", 95 GiB GPU) | 64.22 / 62.90 / 62.90 | 54.0 | fits |
+
+- Placement lowers the peak during load by about the offloaded GiB everywhere. CPU staging keeps the build peak
+  within about one expert tensor of the final size (BF16 +0.79 GiB = one layer's w13, 0.75 GiB).
+- Repack transients shrink with placement: MXFP4 triton_kernels +12.3 GiB off vs +3.7 on, MXFP4 Humming +9.4 vs
+  +0.8 (the sweep places each layer's repacked tensors and frees the GPU copies before the next layer).
+- The 122B model, which runs out of memory at 94.8 GiB without offload, peaks at 64.2 GiB with 54 GiB on Grace.
+
+### Round 15 plan: `bash moe_offload/gh200/step15.sh` (`gh200/probe_marlin.py`)
+In one eager process: MXFP4 Marlin placed (A) → every placed expert tensor cloned to plain GPU memory (B; the placed
+memory must be released, proving no other reference) → re-placed from the GPU copies with the same masks (A2, GPU
+fill, no CPU staging); 4 ppl per phase, digests checked per phase. Plus MXFP4 Marlin off (12 ppl) and controls
+fp8_marlin on and mxfp4_triton on. Reading: A ≠ B within one process → memory location (or the slower reads'
+timing) shifts Marlin; A = B but processes differ → something per process (load path, e.g. staging); A2 ≠ A →
+the CPU-staged fill differs from the GPU fill despite equal digests.

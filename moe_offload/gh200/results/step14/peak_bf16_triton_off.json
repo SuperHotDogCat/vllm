@@ -1,0 +1,25 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking",
+  "mode": "off",
+  "counts": null,
+  "cpu_offload_gb": 0,
+  "engine_args": "{\"moe_backend\": \"triton\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_bf16_triton_off.json"
+ },
+ "base_hbm_node_gib": 0.014,
+ "before_process_hbm_node_gib": 57.716,
+ "before_process_torch_reserved_gib": 56.967,
+ "before_process_placed_gpu_gib": 0.0,
+ "torch_max_reserved_gib": 57.217,
+ "after_hbm_node_gib": 57.716,
+ "after_torch_reserved_gib": 56.967,
+ "after_placed_gpu_gib": 0.0,
+ "seconds": 15.8,
+ "peak_hbm_node_gib": {
+  "load": 57.968,
+  "process": 57.716,
+  "null": 57.716
+ }
+}

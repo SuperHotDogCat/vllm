@@ -1,0 +1,18 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3.5-122B-A10B-FP8",
+  "mode": "off",
+  "counts": null,
+  "cpu_offload_gb": 0,
+  "engine_args": "{\"moe_backend\": \"triton\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_q122_triton_off.json"
+ },
+ "base_hbm_node_gib": 0.158,
+ "torch_max_reserved_gib": 93.807,
+ "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 1.50 GiB. GPU 0 has a total capacity of 95.00 GiB of which 318.50 MiB is free. Including non-PyTorch memory, this process has 94.54 GiB memory in use. Of the allocated memory 93.78 GiB is allocated by PyTorch, and 27.60 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)",
+ "seconds": 26.6,
+ "peak_hbm_node_gib": {
+  "load": 94.957
+ }
+}

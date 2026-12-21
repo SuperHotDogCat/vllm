@@ -1,0 +1,25 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/gpt-oss-20b",
+  "mode": "off",
+  "counts": null,
+  "cpu_offload_gb": 0,
+  "engine_args": "{\"moe_backend\": \"humming\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_mxfp4_humming_off.json"
+ },
+ "base_hbm_node_gib": 0.146,
+ "before_process_hbm_node_gib": 13.945,
+ "before_process_torch_reserved_gib": 13.064,
+ "before_process_placed_gpu_gib": 0.0,
+ "torch_max_reserved_gib": 23.232,
+ "after_hbm_node_gib": 14.68,
+ "after_torch_reserved_gib": 13.799,
+ "after_placed_gpu_gib": 0.0,
+ "seconds": 11.4,
+ "peak_hbm_node_gib": {
+  "load": 13.945,
+  "process": 24.11,
+  "null": 14.68
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "args": {
+  "model": "/workspace/master-research/moe_measurement/Qwen3-30B-A3B-Thinking-FP8",
+  "mode": "off",
+  "counts": null,
+  "cpu_offload_gb": 0,
+  "engine_args": "{\"moe_backend\": \"marlin\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_fp8_marlin_off.json"
+ },
+ "base_hbm_node_gib": 0.017,
+ "before_process_hbm_node_gib": 29.986,
+ "before_process_torch_reserved_gib": 29.232,
+ "before_process_placed_gpu_gib": 0.0,
+ "torch_max_reserved_gib": 30.68,
+ "after_hbm_node_gib": 30.46,
+ "after_torch_reserved_gib": 29.701,
+ "after_placed_gpu_gib": 0.0,
+ "seconds": 14.4,
+ "peak_hbm_node_gib": {
+  "load": 30.236,
+  "process": 31.429
+ }
+}

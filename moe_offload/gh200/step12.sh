@@ -10,6 +10,10 @@
 #    nondeterministic): greedy ids + logprobs, wikitext ppl, oracle placement, page
 #    residency after load and after serving, teardown counters, per-tensor formats
 # 5. bench (only if in STEPS): no offload, placement and whole-tensor UVA at the same CPU budget
+# 6. spread (only if in STEPS): SPREAD_N runs each of off and on for the configs matching
+#    SPREAD_ONLY (default marlin), then moe_offload/spread.py (permutation test, digests)
+# 7. peak (only if in STEPS): HBM-node peak while loading and processing the weights, off and on,
+#    per config plus Qwen3.5-122B-A10B-FP8 at 54 GiB (larger than HBM: off is expected to fail)
 # Knobs: STEPS="build env unit counts e2e [bench]", STEP (results name), OFF2 (regex of backends
 #   run off twice), CYCLES (load cycles with offload on), MAX_JOBS, ONLY=regex over config tags,
 #   MODEL_ROOT, INT4_MODEL. Re-runs skip results that exist.
@@ -174,5 +178,46 @@ if has bench; then
     run bench_${tag}_uva $OUT/bench_${tag}_uva.json $PY moe_offload/bench.py --model $model --mode uva \
       --cpu-offload-gb $gb --uva-params $uva --engine-args "$ea" --label ${tag}_uva --out $OUT/bench_${tag}_uva.json
   done <<< "$CONFIGS"
+fi
+if has spread; then
+  tags=()
+  while read -r tag model counts gb backend; do
+    [ -z "$tag" ] && continue
+    [[ $tag =~ ${SPREAD_ONLY:-marlin} ]] || continue
+    tags+=($tag)
+    ea="{\"moe_backend\": \"$backend\"}"
+    for i in $(seq 1 ${SPREAD_N:-4}); do
+      run e2e_${tag}_off$i $OUT/e2e_${tag}_off$i.json $PY moe_offload/e2e_check.py --model $model --mode off \
+        --engine-args "$ea" --out $OUT/e2e_${tag}_off$i.json
+      run e2e_${tag}_on$i $OUT/e2e_${tag}_on$i.json $PY moe_offload/e2e_check.py --model $model --mode on \
+        --counts $counts --cpu-offload-gb $gb --engine-args "$ea" --out $OUT/e2e_${tag}_on$i.json
+    done
+  done <<< "$CONFIGS"
+  log "==== spread"
+  $PY moe_offload/spread.py $OUT ${tags[@]} 2>&1 | tee -a $SUMMARY
+fi
+if has peak; then
+  PEAK_CONFIGS="$CONFIGS
+q122_triton    $MODEL_ROOT/Qwen3.5-122B-A10B-FP8      $C/q122_calib.json  54   triton"
+  while read -r tag model counts gb backend; do
+    [ -z "$tag" ] && continue
+    [[ $tag =~ ${ONLY:-.} ]] || continue
+    ea="{\"moe_backend\": \"$backend\", \"max_num_seqs\": 256}"
+    run peak_${tag}_off $OUT/peak_${tag}_off.json $PY moe_offload/load_peak.py --model $model --mode off \
+      --engine-args "$ea" --out $OUT/peak_${tag}_off.json
+    run peak_${tag}_on $OUT/peak_${tag}_on.json $PY moe_offload/load_peak.py --model $model --mode on \
+      --counts $counts --cpu-offload-gb $gb --engine-args "$ea" --out $OUT/peak_${tag}_on.json
+  done <<< "$PEAK_CONFIGS"
+  log "==== load peak (GiB on the HBM node above the base; load = build + checkpoint, process = repack)"
+  $PY - $OUT <<'PY' 2>&1 | tee -a $SUMMARY
+import glob, json, sys
+print(f"{'run':24} {'peak load':>9} {'before proc':>11} {'peak proc':>9} {'after':>7} {'placed GPU':>10} {'torch max':>9}  error")
+for p in sorted(glob.glob(f"{sys.argv[1]}/peak_*.json")):
+    r = json.load(open(p)); b = r["base_hbm_node_gib"]; pk = r["peak_hbm_node_gib"]
+    f = lambda v: f"{v - b:.2f}" if v is not None else "-"
+    print(f"{p.split('/')[-1][5:-5]:24} {f(pk.get('load')):>9} {f(r.get('before_process_hbm_node_gib')):>11} "
+          f"{f(pk.get('process')):>9} {f(r.get('after_hbm_node_gib')):>7} {r.get('after_placed_gpu_gib', '-'):>10} "
+          f"{r.get('torch_max_reserved_gib', '-'):>9}  {r.get('error', '')[:120]}")
+PY
 fi
 log "==== $STEP done $(date -Is)"

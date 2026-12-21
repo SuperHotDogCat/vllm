@@ -1,0 +1,24 @@
+{
+ "args": {
+  "model": "/workspace/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-GPTQ-Int4/snapshots/9b534e4318b7ebc3c961a839f13eb18b1833f441/",
+  "mode": "off",
+  "counts": null,
+  "cpu_offload_gb": 0,
+  "engine_args": "{\"moe_backend\": \"humming\", \"max_num_seqs\": 256}",
+  "hbm_node": 1,
+  "out": "moe_offload/gh200/results/step14/peak_int4_humming_off.json"
+ },
+ "base_hbm_node_gib": 0.087,
+ "before_process_hbm_node_gib": 16.588,
+ "before_process_torch_reserved_gib": 15.768,
+ "before_process_placed_gpu_gib": 0.0,
+ "torch_max_reserved_gib": 16.631,
+ "after_hbm_node_gib": 16.591,
+ "after_torch_reserved_gib": 15.766,
+ "after_placed_gpu_gib": 0.0,
+ "seconds": 21.0,
+ "peak_hbm_node_gib": {
+  "load": 16.589,
+  "process": 17.451
+ }
+}
