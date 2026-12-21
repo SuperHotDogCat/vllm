@@ -238,6 +238,12 @@ The tensors the sweep placed, per backend: FP8 Marlin and Humming int32 `(128, 1
 layout `(32, 5888, 1472)` with strides `(8667136, 1, 5888)`; GPTQ Marlin `w13_qweight (128, 128, 3072)`; GPTQ
 Humming renamed to `w13_weight`. All are expert-major dense slabs. Small scales, zero points and biases stay in HBM.
 
+**HBM peak during load** (round 14, `load_peak.py`: HBM-node use while building, loading and repacking, before
+profiling and KV cache). Offload lowers the peak by about the offloaded GiB in every config, e.g. BF16 57.95 →
+31.49 GiB and FP8 30.2 → 16.5 GiB. CPU staging keeps it within one expert tensor of the final size. Repack
+transients shrink too: MXFP4 on triton_kernels +12.3 → +3.7 GiB, on Humming +9.4 → +0.8 GiB. Qwen3.5-122B-A10B-FP8
+runs out of memory at 94.8 GiB without offload and peaks at 64.2 GiB with 54 GiB on Grace.
+
 ### 7.2 Iteration 1 (rounds 1–11)
 
 **Unit tests.** `test_moe_placement.py` covers counts parsing and rejection, budget conversion, both policies with
